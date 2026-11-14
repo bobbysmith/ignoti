@@ -107,7 +107,7 @@ export function Account() {
     }
 
     try {
-      const res = await fetch(url, { headers, credentials: 'include' });
+      const res = await fetch(url, { headers });
       const body = (await res.json()) as Record<string, unknown>;
       if (!res.ok) {
         setApiError(`rejected: ${String(body.error ?? res.status)}`);

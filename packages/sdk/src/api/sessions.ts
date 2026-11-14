@@ -9,6 +9,7 @@ import {
   SESSION_AUTH_SCHEME,
   VALIDATION,
 } from '@/constants';
+import type { CurrentSessionResponse } from '@/types';
 import type { MakeRequest } from './core';
 import { validateString } from './validation';
 
@@ -46,6 +47,36 @@ export class SessionsApiClient {
     return this.makeRequest<RawSessionsResponse>(
       HTTP_METHODS.GET,
       API_ENDPOINTS.SESSIONS.LIST,
+      undefined,
+      {
+        [HTTP_HEADERS.AUTHORIZATION]: `${SESSION_AUTH_SCHEME} ${validatedSessionId}`,
+        [HTTP_HEADERS.SESSION_NONCE]: jti,
+        [HTTP_HEADERS.SESSION_TIMESTAMP]: String(iat),
+        [HTTP_HEADERS.SESSION_SIGNATURE]: validatedSignature,
+      }
+    );
+  }
+
+  async getCurrentSession(
+    sessionId: string,
+    iat: number,
+    signature: string,
+    jti: string
+  ): Promise<CurrentSessionResponse> {
+    const validatedSessionId = validateString(
+      sessionId,
+      'sessionId',
+      VALIDATION.MAX_SESSION_TOKEN_LENGTH
+    );
+    const validatedSignature = validateString(
+      signature,
+      'signature',
+      VALIDATION.MAX_SIGNATURE_LENGTH
+    );
+
+    return this.makeRequest<CurrentSessionResponse>(
+      HTTP_METHODS.GET,
+      API_ENDPOINTS.SESSIONS.CURRENT,
       undefined,
       {
         [HTTP_HEADERS.AUTHORIZATION]: `${SESSION_AUTH_SCHEME} ${validatedSessionId}`,

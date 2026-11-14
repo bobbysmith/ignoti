@@ -7,7 +7,6 @@ import {
 } from '../db/queries/sessions.js';
 import { sendError } from '../helpers/response.js';
 import { createIntrospectionAuth } from '../lib/introspection-auth.js';
-import { clearSessionCookie } from '../lib/session-cookie.js';
 import { requireSession, verifySessionAuth } from '../plugins/session-auth.js';
 import { revokeSessionParams, verifySessionBody } from '../schemas/sessions.js';
 
@@ -53,10 +52,23 @@ export async function registerSessionRoutes(app: FastifyInstance) {
         sessionId: result.context.sessionId,
         userId: result.context.userId,
         deviceId: result.context.deviceId,
-        expiresAt: result.expiresAt.getTime(),
+        expiresAt: result.context.expiresAt.getTime(),
       });
     }
   );
+
+  /**
+   * GET /api/sessions/current
+   * Returns: { sessionId, userId, deviceId, expiresAt }
+   *
+   * Confirms that the signing session is still live. The SDK calls it after a
+   * page reload with the session id and key it kept in IndexedDB.
+   */
+  app.get(ROUTES.SESSIONS.CURRENT, { preHandler: [requireSession] }, async (req, reply) => {
+    // biome-ignore lint/style/noNonNullAssertion: requireSession preHandler guarantees non-null
+    const { sessionId, userId, deviceId, expiresAt } = req.sessionContext!;
+    return reply.send({ sessionId, userId, deviceId, expiresAt: expiresAt.getTime() });
+  });
 
   /**
    * GET /api/sessions
@@ -107,10 +119,6 @@ export async function registerSessionRoutes(app: FastifyInstance) {
       return sendError(reply, 404, ERROR_CODES.SESSION_NOT_FOUND);
     }
 
-    if (targetSessionId === currentSessionId) {
-      clearSessionCookie(reply);
-    }
-
     req.log.info({ targetSessionId, currentSessionId, userId }, 'session revoked');
     return reply.send({ ok: true });
   });
@@ -121,14 +129,12 @@ export async function registerSessionRoutes(app: FastifyInstance) {
    *
    * Revokes every active session for the authenticated user across all devices,
    * including the current one. Devices remain registered so the user can log
-   * back in with any of their passkeys. Clears the session cookie since the
-   * current session is now revoked.
+   * back in with any of their passkeys.
    */
   app.delete(ROUTES.SESSIONS.LIST, { preHandler: [requireSession] }, async (req, reply) => {
     // biome-ignore lint/style/noNonNullAssertion: requireSession preHandler guarantees non-null
     const { userId } = req.sessionContext!;
     const revoked = await revokeAllSessionsForUser(userId);
-    clearSessionCookie(reply);
     req.log.info({ userId, revoked }, 'all sessions revoked');
     return reply.send({ revoked });
   });

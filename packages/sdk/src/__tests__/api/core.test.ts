@@ -384,50 +384,60 @@ describe('code api', () => {
   describe('onUnauthorized interceptor', () => {
     afterEach(() => vi.unstubAllGlobals());
 
-    function makeClientWithInterceptor(
-      onUnauthorized: (method: string, path: string) => Promise<Record<string, string>>
-    ) {
+    const SESSION_HEADERS = { Authorization: 'Ignoti-Session sess-1' };
+
+    function makeClientWithInterceptor(onUnauthorized: (sessionId: string) => Promise<void>) {
       return new CoreApiClient({ baseUrl: BASE_URL, retryAttempts: 1, onUnauthorized });
     }
 
-    it('calls onUnauthorized on 401, retries with fresh headers, and returns result', async () => {
-      const freshHeaders = { Authorization: 'Ignoti-Session new-sess' };
-      const onUnauthorized = vi.fn().mockResolvedValue(freshHeaders);
+    it('reports the session id on a 401, then throws without retrying', async () => {
+      const onUnauthorized = vi.fn().mockResolvedValue(undefined);
       const client = makeClientWithInterceptor(onUnauthorized);
-
-      const fetchMock = vi
-        .fn()
-        .mockResolvedValueOnce({
-          ok: false,
-          status: 401,
-          statusText: 'Unauthorized',
-          headers: { get: () => 'application/json' },
-          json: () => Promise.resolve({ error: 'unauthorized' }),
-        })
-        .mockResolvedValueOnce({
-          ok: true,
-          status: 200,
-          statusText: 'OK',
-          headers: { get: () => 'application/json' },
-          json: () => Promise.resolve({ data: 'ok' }),
-        });
+      const fetchMock = mockFetch(401, { error: 'session_revoked' });
       vi.stubGlobal('fetch', fetchMock);
 
-      const result = await client.makeRequest('GET', '/api/devices');
-      expect(onUnauthorized).toHaveBeenCalledWith('GET', '/api/devices');
-      expect(fetchMock).toHaveBeenCalledTimes(2);
-      expect(result).toEqual({ data: 'ok' });
+      const err = (await client
+        .makeRequest('GET', '/api/devices', undefined, SESSION_HEADERS)
+        .catch(e => e)) as IgnotiError;
+      expect(err).toBeInstanceOf(IgnotiError);
+      expect(err.httpStatus).toBe(401);
+      expect(onUnauthorized).toHaveBeenCalledWith('sess-1');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
 
-      const retryHeaders = fetchMock.mock.calls[1][1].headers as Record<string, string>;
-      expect(retryHeaders.authorization).toBe('Ignoti-Session new-sess');
+    it.each([
+      ['GET', '/api/sessions'],
+      ['DELETE', '/api/sessions'],
+      ['GET', '/api/sessions/current'],
+      ['DELETE', '/api/sessions/00000000-0000-0000-0000-000000000000'],
+    ])('intercepts a 401 on %s %s', async (method, path) => {
+      const onUnauthorized = vi.fn().mockResolvedValue(undefined);
+      const client = makeClientWithInterceptor(onUnauthorized);
+      vi.stubGlobal('fetch', mockFetch(401, { error: 'session_revoked' }));
+
+      await expect(client.makeRequest(method, path, undefined, SESSION_HEADERS)).rejects.toThrow(
+        IgnotiError
+      );
+      expect(onUnauthorized).toHaveBeenCalledWith('sess-1');
+    });
+
+    it('does not intercept a 401 on a request without session headers', async () => {
+      const onUnauthorized = vi.fn().mockResolvedValue(undefined);
+      const client = makeClientWithInterceptor(onUnauthorized);
+      vi.stubGlobal('fetch', mockFetch(401, { error: 'missing_session_headers' }));
+
+      await expect(client.makeRequest('GET', '/api/devices')).rejects.toThrow(IgnotiError);
+      expect(onUnauthorized).not.toHaveBeenCalled();
     });
 
     it('throws CLOCK_SKEW without invoking the interceptor on a timestamp-range 401', async () => {
-      const onUnauthorized = vi.fn().mockResolvedValue({});
+      const onUnauthorized = vi.fn().mockResolvedValue(undefined);
       const client = makeClientWithInterceptor(onUnauthorized);
       vi.stubGlobal('fetch', mockFetch(401, { error: 'session_timestamp_out_of_range' }));
 
-      const err = (await client.makeRequest('GET', '/api/devices').catch(e => e)) as IgnotiError;
+      const err = (await client
+        .makeRequest('GET', '/api/devices', undefined, SESSION_HEADERS)
+        .catch(e => e)) as IgnotiError;
       expect(err.code).toBe('CLOCK_SKEW');
       expect(onUnauthorized).not.toHaveBeenCalled();
     });
@@ -442,7 +452,7 @@ describe('code api', () => {
     });
 
     it('does not intercept 401 on the login path', async () => {
-      const onUnauthorized = vi.fn().mockResolvedValue({});
+      const onUnauthorized = vi.fn().mockResolvedValue(undefined);
       const client = makeClientWithInterceptor(onUnauthorized);
       vi.stubGlobal('fetch', mockFetch(401, { error: 'unauthorized' }));
 
@@ -450,19 +460,8 @@ describe('code api', () => {
       expect(onUnauthorized).not.toHaveBeenCalled();
     });
 
-    it('does not intercept 401 on the session restore path', async () => {
-      const onUnauthorized = vi.fn().mockResolvedValue({});
-      const client = makeClientWithInterceptor(onUnauthorized);
-      vi.stubGlobal('fetch', mockFetch(401, { error: 'unauthorized' }));
-
-      await expect(client.makeRequest('POST', '/api/auth/session/restore', {})).rejects.toThrow(
-        IgnotiError
-      );
-      expect(onUnauthorized).not.toHaveBeenCalled();
-    });
-
     it('does not intercept 401 on device registration (root-signature failure is terminal)', async () => {
-      const onUnauthorized = vi.fn().mockResolvedValue({});
+      const onUnauthorized = vi.fn().mockResolvedValue(undefined);
       const client = makeClientWithInterceptor(onUnauthorized);
       vi.stubGlobal('fetch', mockFetch(401, { error: 'invalid_root_signature' }));
 
@@ -474,7 +473,7 @@ describe('code api', () => {
     });
 
     it('does not intercept 401 on device revocation (authorized by root JWS, not session)', async () => {
-      const onUnauthorized = vi.fn().mockResolvedValue({});
+      const onUnauthorized = vi.fn().mockResolvedValue(undefined);
       const client = makeClientWithInterceptor(onUnauthorized);
       vi.stubGlobal('fetch', mockFetch(401, { error: 'invalid_root_signature' }));
 
@@ -484,33 +483,25 @@ describe('code api', () => {
       expect(onUnauthorized).not.toHaveBeenCalled();
     });
 
-    it('intercepts 401 on session revocation by id', async () => {
-      const onUnauthorized = vi.fn().mockResolvedValue({ Authorization: 'Ignoti-Session new' });
+    it('propagates the onUnauthorized error when the callback throws', async () => {
+      const onUnauthorized = vi.fn().mockRejectedValue(new Error('storage failed'));
       const client = makeClientWithInterceptor(onUnauthorized);
-      vi.stubGlobal('fetch', mockFetch(401, { error: 'unauthorized' }));
+      vi.stubGlobal('fetch', mockFetch(401, { error: 'session_revoked' }));
 
       await expect(
-        client.makeRequest('DELETE', '/api/sessions/00000000-0000-0000-0000-000000000000')
-      ).rejects.toThrow(IgnotiError);
-      expect(onUnauthorized).toHaveBeenCalledTimes(1);
+        client.makeRequest('GET', '/api/devices', undefined, SESSION_HEADERS)
+      ).rejects.toThrow('storage failed');
     });
+  });
 
-    it('propagates onUnauthorized error when the callback throws', async () => {
-      const onUnauthorized = vi.fn().mockRejectedValue(new Error('restore failed'));
-      const client = makeClientWithInterceptor(onUnauthorized);
-      vi.stubGlobal('fetch', mockFetch(401, { error: 'unauthorized' }));
+  describe('credentials', () => {
+    afterEach(() => vi.unstubAllGlobals());
 
-      await expect(client.makeRequest('GET', '/api/devices')).rejects.toThrow('restore failed');
-    });
-
-    it('does not retry a second time if the retried request also returns 401', async () => {
-      const onUnauthorized = vi.fn().mockResolvedValue({ Authorization: 'Ignoti-Session new' });
-      const client = makeClientWithInterceptor(onUnauthorized);
-      vi.stubGlobal('fetch', mockFetch(401, { error: 'unauthorized' }));
-
-      await expect(client.makeRequest('GET', '/api/devices')).rejects.toThrow(IgnotiError);
-      expect(onUnauthorized).toHaveBeenCalledTimes(1);
-      expect(vi.mocked(global.fetch)).toHaveBeenCalledTimes(2);
+    it('never sends cookies', async () => {
+      const fetchMock = mockFetch(200, {});
+      vi.stubGlobal('fetch', fetchMock);
+      await makeClient().makeRequest('GET', API_TEST_PATH);
+      expect(fetchMock.mock.calls[0][1].credentials).toBe('omit');
     });
   });
 });

@@ -34,7 +34,6 @@ in the DB but is never echoed back to clients or included in tokens.
 | Root private key          | Derived in memory only, wiped after use | Critical                  | Critical  | N/A (re-derivable)          |
 | Passkey private key       | Authenticator's secure enclave          | Critical (hardware-bound) | Critical  | Medium (per-device)         |
 | Session private key       | Non-extractable, in browser IndexedDB   | High                      | High      | Low (re-creatable on login) |
-| Session token (cookie)    | httpOnly browser cookie                 | High                      | N/A       | Low (re-creatable on login) |
 | User pseudonym (`userId`) | Backend DB only                         | Medium                    | High      | High                        |
 | Device list               | Backend DB                              | Medium                    | High      | High                        |
 
@@ -72,37 +71,26 @@ Sessions are bound to an ephemeral public key registered at login. Every authori
 corresponding private key, which never leaves the client. A stolen session ID alone cannot be replayed - the 
 attacker would also need the session private key.
 
-Session persistence across page reloads is handled by an httpOnly, Secure cookie together with the session key. 
-JavaScript on the page cannot read the cookie - a successful XSS cannot exfiltrate it. The session keypair is 
-stored in IndexedDB as a non-extractable key; script can sign with it but cannot read it, and it is never written 
-to localStorage. On reload, the SDK calls the restore endpoint with the cookie and a proof signed by that key.
+Session persistence across page reloads comes from the key alone. The SDK keeps the session ID next to the session 
+keypair in IndexedDB, with the private key non-extractable: script can sign with it but cannot read it, and it is 
+never written to localStorage. On reload, the SDK makes one signed request (`GET /api/sessions/current`) to confirm 
+the session is still live. There is no cookie and no other bearer secret: the session ID is not secret, and the 
+server only acts on requests signed by the key the session was created with. A session never changes its key, and 
+no endpoint can attach a different key to it.
 
-The cookie is sender-constrained, like a DPoP-bound OAuth refresh token (RFC 9449): it only restores a session when 
-presented with a signature from the key that session was created with, and a session never changes its key. A 
-stolen cookie on its own restores nothing, and presenting it with any other key revokes the session. On top of 
-that it is protected the way refresh tokens are: httpOnly + Secure + SameSite, plus **rotation with reuse 
-detection** (RFC 9700). The cookie carries a rotating secret; every restore 
-issues a new one and invalidates the old. It also carries a family secret that is fixed for the life of the session, 
-so the server can recognise any cookie it ever issued for that session. If an earlier cookie is presented on an 
-otherwise-active session, however many rotations ago it was issued - the signature that a stolen, already-rotated 
-cookie was replayed by a second party - the server revokes the session, so a thief and the legitimate user cannot 
-both hold a working cookie. This detects and 
-kills cookie theft after the fact; it does not prevent an attacker who has live XSS on the page from acting within 
-that page, which is game-over for any browser session regardless of storage mechanism (httpOnly prevents 
-exfiltration, not in-page use).
+This is the model SSH keys, passkeys, and DPoP-bound OAuth tokens (RFC 9449) use: the device holds a private key the 
+server never sees, every request proves possession, and revoking access means the server stops accepting that key. A 
+stolen session ID is useless, and there is no token whose theft could be detected after the fact because there is no 
+token to steal. What remains is an attacker with live XSS on the page, who can sign from inside that page while 
+their script runs. That is game-over for any browser session regardless of storage mechanism; the non-extractable key 
+stops them from carrying the session to another machine.
 
-Outside of restore, a stolen session ID cannot be used to forge signed API requests: every request also requires a 
-live Ed25519 signature from the session private key, which cannot leave the original browser. The SameSite 
-policy is `None` in production (required for cross-origin deployments where the frontend and the Ignoti server run 
-on different domains) and `Lax` in local development. CSRF protection comes from the per-request signature, not the 
-SameSite attribute; a forged request without a valid signature is rejected regardless of whether the cookie was 
-sent. **Mitigation: signed-request sessions with non-extractable keys; httpOnly restore cookie bound to the 
-session key, with refresh-token rotation and reuse detection.**
-
-One operational note: because restore rotates the cookie, two page contexts (e.g. multiple tabs) restoring the same 
-session concurrently can race - the second restore presents an already-rotated secret and the session is revoked, 
-forcing a re-login. The SDK single-flights restore within a page, so this only arises across separate tabs/windows 
-reloaded at the same instant, and it fails safe (re-authenticate), never toward granting access.
+The Ignoti server sets no cookies and the SDK sends requests with `credentials: 'omit'`, so there are no ambient 
+credentials for a cross-site request to ride on. CSRF protection comes from the per-request signature: a forged 
+request without a valid signature is rejected. Because no cookie is involved, the server can run on any domain, 
+several `RP_ORIGIN` entries do not share any session state (each origin has its own IndexedDB), and separate tabs 
+restore independently without racing. **Mitigation: signed-request sessions with non-extractable keys, persisted 
+per origin in IndexedDB; no bearer tokens.**
 
 ### Replay attacks (A1)
 Every challenge is single-use, scoped to a purpose (`register`, `login`, `recover`, `session`), and expires within 
@@ -191,18 +179,15 @@ We do not roll our own crypto. Any change to this table requires explicit securi
 
 These are not optional. A deployment that violates them is not implementing the threat model above.
 
-1. **TLS everywhere.** WebAuthn refuses non-HTTPS origins outside `localhost`. The session cookie's `Secure` 
-   flag means browsers will not send it over plain HTTP - but the server must enforce HTTPS at the infrastructure 
-   level too.
+1. **TLS everywhere.** WebAuthn refuses non-HTTPS origins outside `localhost`, and the SDK refuses a non-HTTPS 
+   `backendUrl` outside `localhost`. The server must enforce HTTPS at the infrastructure level too.
 2. **No PII in logs.** The server's request logger is configured to omit the client IP (custom `req` serializer), so the default logs carry method and path but no address. Keep it that way: never log signatures, public keys, IPs joined to user IDs, or request bodies near auth code. Note a reverse proxy in front of the server may keep its own IP access logs — configure that layer accordingly.
 3. **Tight CORS.** Only the origins listed in `RP_ORIGIN` are allowed (it is a comma-separated list; every entry must be a subdomain of `RP_ID`).
 4. **Constant-time comparisons** for any signature/public-key check.
 5. **Challenge GC.** Expired challenges must be deleted, not just marked consumed.
 6. **No silent migrations.** Schema changes that could leak data require a documented migration path.
-7. **Cookie security.** The session cookie must remain httpOnly and Secure in production. SameSite is `None` for 
-   cross-origin deployments (the typical case) and `Lax` for local development; CSRF protection comes from the 
-   per-request signature, not SameSite. Do not expose the session token via any other channel (response body, 
-   URL parameter, log line).
+7. **No bearer credentials.** Do not add cookies or tokens that authenticate on their own. Every session-authenticated 
+   route must verify the per-request signature.
 
 ## 9. Open questions / future work
 

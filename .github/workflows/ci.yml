@@ -60,7 +60,6 @@ jobs:
       RP_ID: localhost
       RP_NAME: Ignoti
       RP_ORIGIN: http://localhost:5173
-      COOKIE_SECURE: false
       RATE_LIMIT_DISABLED: true
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

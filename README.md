@@ -39,8 +39,8 @@ Hardware-backed, phishing-resistant. This is how users log in day to day.
 **Session identity (ephemeral)**
 An Ed25519 keypair generated in the browser at login. Every subsequent API request is signed with the session private
 key. A stolen session ID alone cannot be replayed - the attacker would also need the private key, which is
-non-extractable: scripts can sign with it but cannot read or copy it. The session survives page reloads via an
-httpOnly cookie that JavaScript cannot read, plus that same key, kept in the browser's IndexedDB.
+non-extractable: scripts can sign with it but cannot read or copy it. The session survives page reloads because the
+key and session ID are kept in the browser's IndexedDB. No cookies are used.
 
 The server stores only opaque public keys and UUIDs. No email, no phone, no OAuth token, no PII of any kind.
 
@@ -146,7 +146,6 @@ caller can lock everyone out of login.
 | `PORT`                  | No       | `8787`                  | Port the server listens on.                                                                                                                                                                                                                                                   |
 | `HOST`                  | No       | `0.0.0.0`               | Network interface to bind to.                                                                                                                                                                                                                                                 |
 | `LOG_LEVEL`             | No       | `info`                  | Log verbosity. One of: `fatal`, `error`, `warn`, `info`, `debug`, `trace`.                                                                                                                                                                                                    |
-| `COOKIE_SECURE`         | No       | `true`                  | Set to `false` in local development when not using HTTPS.                                                                                                                                                                                                                     |
 | `GC_INTERVAL_SECONDS`   | No       | `3600` (1 hr)           | Interval for the in-process cleanup of expired challenges, nonces, and old sessions. `0` disables it (use an external scheduler instead). Max: 86400.                                                                                                                         |
 | `TRUST_PROXY`           | No       | `false`                 | X-Forwarded-For hops to trust for client-IP rate limiting. `false` (no proxy), integer hop count, `true` (trust all), or a comma-separated IP/CIDR allowlist. Set it when running behind a reverse proxy or load balancer, otherwise all clients share one rate-limit bucket. |
 | `RATE_LIMIT_DISABLED`   | No       | `false`                 | Set to `true` to disable rate limiting. For testing only, never disable in production.                                                                                                                                                                                        |
@@ -216,7 +215,8 @@ Ignoti's cryptographic design is documented in [docs/threat-model.md](./docs/thr
 - **Phishing-resistant** - WebAuthn origin binding means passkeys only work on the registered domain
 - **Replay-resistant** - all challenges are single-use, scoped, and short-lived
 - **Signed requests** - session keys sign every API call; a stolen session ID alone cannot be replayed
-- **Private keys never readable** - sessions survive page reloads via an httpOnly cookie and a non-extractable session key; no script can export it
+- **Private keys never readable** - sessions survive page reloads via a non-extractable session key kept in IndexedDB; no script can export it
+- **No cookies** - every request is authenticated by its signature, so there is no bearer token to steal and nothing for CSRF to ride on
 
 ---
 

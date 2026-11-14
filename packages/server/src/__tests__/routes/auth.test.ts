@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import cookie from '@fastify/cookie';
 import {
   generateAuthenticationOptions,
   verifyAuthenticationResponse,
@@ -7,7 +6,7 @@ import {
 } from '@simplewebauthn/server';
 import type { FastifyInstance } from 'fastify';
 import Fastify from 'fastify';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ERROR_CODES, VALIDATION } from '../../constants';
 import {
@@ -21,14 +20,9 @@ import {
 } from '../../db/queries/challenges.js';
 import { getDeviceByCredentialId, getDeviceById, insertDevice } from '../../db/queries/devices.js';
 import { incrementSignCountWithChallenge } from '../../db/queries/login.js';
-import {
-  insertSession,
-  revokeSessionOnRestoreReuse,
-  rotateSessionOnRestore,
-} from '../../db/queries/sessions.js';
+import { insertSession } from '../../db/queries/sessions.js';
 import { getUserById, getUserByRootPublicKey, upsertUser } from '../../db/queries/users.js';
 import { buildRegistrationOptions, extractChallenge } from '../../helpers/auth.js';
-import { hashRestoreToken } from '../../lib/restore-token.js';
 import { decodeJwt, verifyDeviceBindingJWS } from '../../lib/root-jws.js';
 import { verifySessionBindingJWS } from '../../lib/session-jws.js';
 import { registerAuthRoutes } from '../../routes/auth.js';
@@ -73,12 +67,7 @@ const DEVICES_URL = '/api/auth/register/device';
 const LOGIN_URL = '/api/auth/login';
 const CHALLENGE_URL = '/api/auth/challenge';
 const SESSION_URL = '/api/auth/session';
-const SESSION_RESTORE_URL = '/api/auth/session/restore';
 const RECOVER_URL = '/api/auth/recover';
-const VALID_SESSION_ID = '550e8400-e29b-41d4-a716-446655440001';
-const VALID_RESTORE_SECRET = 'cmVzdG9yZS1zZWNyZXQtdmFsdWU';
-const VALID_RESTORE_FAMILY = 'cmVzdG9yZS1mYW1pbHktdmFsdWU';
-const VALID_SESSION_COOKIE = `${VALID_SESSION_ID}.${VALID_RESTORE_FAMILY}.${VALID_RESTORE_SECRET}`;
 
 const VALID_REGISTRATION_RESPONSE = {
   id: VALID_CREDENTIAL_ID,
@@ -141,7 +130,6 @@ let app: FastifyInstance;
 describe('auth', () => {
   beforeAll(async () => {
     app = Fastify({ logger: false });
-    await app.register(cookie);
     await app.register(registerAuthRoutes, { prefix: '/api/auth' });
     await app.ready();
   });
@@ -917,274 +905,6 @@ describe('auth', () => {
           sessionId: session.id,
           expiresAt: session.expires_at.getTime(),
           userId: VALID_USER_ID,
-        });
-      });
-
-      it('sets httpOnly SameSite=Lax session cookie with sessionId', async () => {
-        const session = makeSession();
-        vi.mocked(insertSession).mockResolvedValue(session);
-        const res = await postSession();
-        const raw = res.headers['set-cookie'];
-        const cookieStr = Array.isArray(raw) ? raw[0] : (raw as string);
-        expect(cookieStr).toContain(`ignoti_session=${session.id}.`);
-        expect(cookieStr).toContain('HttpOnly');
-        expect(cookieStr).toContain('SameSite=Lax');
-        expect(cookieStr).toContain('Path=/');
-        expect(cookieStr).toContain('Max-Age=86400');
-        expect(cookieStr).not.toContain('Secure');
-      });
-
-      it('sets SameSite=None and Secure when COOKIE_SECURE is true', async () => {
-        const { config } = await import('../../config.js');
-        const original = (config as Record<string, unknown>).COOKIE_SECURE;
-        (config as Record<string, unknown>).COOKIE_SECURE = true;
-        try {
-          const session = makeSession();
-          vi.mocked(insertSession).mockResolvedValue(session);
-          const res = await postSession();
-          const raw = res.headers['set-cookie'];
-          const cookieStr = Array.isArray(raw) ? raw[0] : (raw as string);
-          expect(cookieStr).toMatch(/^__Host-ignoti_session=/);
-          expect(cookieStr).toContain('SameSite=None');
-          expect(cookieStr).toContain('Secure');
-          expect(cookieStr).not.toContain('Domain=');
-        } finally {
-          (config as Record<string, unknown>).COOKIE_SECURE = original;
-        }
-      });
-    });
-  });
-
-  describe('POST /api/auth/session/restore', () => {
-    function postRestore(
-      body: Record<string, unknown> = { sessionBinding: VALID_SESSION_BINDING },
-      sessionCookie?: string,
-      cookieName = 'ignoti_session'
-    ) {
-      return app.inject({
-        method: 'POST',
-        url: SESSION_RESTORE_URL,
-        body,
-        cookies: sessionCookie !== undefined ? { [cookieName]: sessionCookie } : undefined,
-      });
-    }
-
-    describe('request validation', () => {
-      it('returns 401 SESSION_NOT_FOUND when session cookie is absent', async () => {
-        const res = await postRestore();
-        expect(res.statusCode).toBe(401);
-        expect(res.json()).toMatchObject({ error: ERROR_CODES.SESSION_NOT_FOUND });
-      });
-
-      it('returns 401 SESSION_NOT_FOUND when cookie has no rotating secret (old bare-id format)', async () => {
-        const res = await postRestore(undefined, VALID_SESSION_ID);
-        expect(res.statusCode).toBe(401);
-        expect(res.json()).toMatchObject({ error: ERROR_CODES.SESSION_NOT_FOUND });
-      });
-
-      it('returns 401 SESSION_NOT_FOUND when the cookie session id is not a valid UUID', async () => {
-        const res = await postRestore(undefined, `not-a-uuid.${VALID_RESTORE_SECRET}`);
-        expect(res.statusCode).toBe(401);
-        expect(res.json()).toMatchObject({ error: ERROR_CODES.SESSION_NOT_FOUND });
-      });
-
-      it('returns 400 INVALID_INPUT when sessionBinding is missing', async () => {
-        const res = await postRestore({}, VALID_SESSION_COOKIE);
-        expect(res.statusCode).toBe(400);
-        expect(res.json()).toMatchObject({ error: ERROR_CODES.INVALID_INPUT });
-      });
-
-      it('returns 400 INVALID_INPUT when sessionBinding is shorter than MIN_SESSION_BINDING_LENGTH', async () => {
-        const res = await postRestore(
-          { sessionBinding: SHORT_SESSION_BINDING },
-          VALID_SESSION_COOKIE
-        );
-        expect(res.statusCode).toBe(400);
-        expect(res.json()).toMatchObject({ error: ERROR_CODES.INVALID_INPUT });
-      });
-
-      it('returns 400 INVALID_INPUT when sessionBinding exceeds MAX_SESSION_BINDING_LENGTH', async () => {
-        const res = await postRestore(
-          { sessionBinding: LONG_SESSION_BINDING },
-          VALID_SESSION_COOKIE
-        );
-        expect(res.statusCode).toBe(400);
-        expect(res.json()).toMatchObject({ error: ERROR_CODES.INVALID_INPUT });
-      });
-    });
-
-    describe('JWS verification', () => {
-      it('returns 401 INVALID_SESSION_BINDING when verifySessionBindingJWS throws', async () => {
-        vi.mocked(verifySessionBindingJWS).mockRejectedValue(new Error('bad jws'));
-        const res = await postRestore(undefined, VALID_SESSION_COOKIE);
-        expect(res.statusCode).toBe(401);
-        expect(res.json()).toMatchObject({ error: ERROR_CODES.INVALID_SESSION_BINDING });
-      });
-    });
-
-    describe('rotation failure and reuse detection', () => {
-      beforeEach(() => {
-        vi.mocked(verifySessionBindingJWS).mockResolvedValue({
-          sessionPublicKey: VALID_SESSION_PUBLIC_KEY,
-          payload: { sessionChallenge: 'random-nonce' },
-        } as never);
-        vi.mocked(rotateSessionOnRestore).mockResolvedValue(undefined);
-      });
-
-      it('returns 401 SESSION_NOT_FOUND when rotateSessionOnRestore returns undefined', async () => {
-        vi.mocked(revokeSessionOnRestoreReuse).mockResolvedValue(false);
-        const res = await postRestore(undefined, VALID_SESSION_COOKIE);
-        expect(res.statusCode).toBe(401);
-        expect(res.json()).toMatchObject({ error: ERROR_CODES.SESSION_NOT_FOUND });
-      });
-
-      it('checks for reuse with the family hash, not the bare session id', async () => {
-        vi.mocked(revokeSessionOnRestoreReuse).mockResolvedValue(true);
-        await postRestore(undefined, VALID_SESSION_COOKIE);
-        // Reuse detection is gated on the hash of the cookie's family secret,
-        // never on the session id alone and never on the raw secret.
-        expect(revokeSessionOnRestoreReuse).toHaveBeenCalledWith(
-          VALID_SESSION_ID,
-          hashRestoreToken(VALID_RESTORE_FAMILY)
-        );
-      });
-
-      it('does NOT revoke on a garbage secret for a known session id (DoS guard)', async () => {
-        // rotate fails AND the reuse check finds no family match: the endpoint
-        // must reject without revoking.
-        vi.mocked(revokeSessionOnRestoreReuse).mockResolvedValue(false);
-        const res = await postRestore(
-          undefined,
-          `${VALID_SESSION_ID}.not-the-real-family.not-the-real-secret`
-        );
-        expect(res.statusCode).toBe(401);
-        expect(res.json()).toMatchObject({ error: ERROR_CODES.SESSION_NOT_FOUND });
-      });
-
-      it('clears the cookie with the attributes it was set with', async () => {
-        vi.mocked(revokeSessionOnRestoreReuse).mockResolvedValue(false);
-        const { config } = await import('../../config.js');
-        const original = (config as Record<string, unknown>).COOKIE_SECURE;
-        (config as Record<string, unknown>).COOKIE_SECURE = true;
-        try {
-          const res = await postRestore(undefined, VALID_SESSION_COOKIE, '__Host-ignoti_session');
-          expect(rotateSessionOnRestore).toHaveBeenCalled();
-          const raw = res.headers['set-cookie'];
-          const cookies = Array.isArray(raw) ? raw : [raw as string];
-          expect(cookies.some(c => /^ignoti_session=;/.test(c))).toBe(true);
-          const cookieStr = cookies[0];
-          expect(cookieStr).toMatch(/^__Host-ignoti_session=;/);
-          expect(cookieStr).toContain('SameSite=None');
-          expect(cookieStr).toContain('Secure');
-          expect(cookieStr).toContain('HttpOnly');
-          expect(cookieStr).toContain('Path=/');
-          expect(cookieStr).toContain('Expires=Thu, 01 Jan 1970');
-        } finally {
-          (config as Record<string, unknown>).COOKIE_SECURE = original;
-        }
-      });
-
-      it('clears the session cookie on rotation failure', async () => {
-        vi.mocked(revokeSessionOnRestoreReuse).mockResolvedValue(true);
-        const res = await postRestore(undefined, VALID_SESSION_COOKIE);
-        const raw = res.headers['set-cookie'];
-        const cookieStr = Array.isArray(raw) ? raw[0] : (raw as string);
-        expect(cookieStr).toMatch(/ignoti_session=;|ignoti_session=(?:;| |$)/);
-      });
-    });
-
-    describe('success', () => {
-      const ROTATE_ROW = {
-        user_id: VALID_USER_ID,
-        device_id: VALID_DEVICE_ID,
-        expires_at: new Date(Date.now() + 86_400_000),
-      };
-
-      beforeEach(() => {
-        vi.mocked(verifySessionBindingJWS).mockResolvedValue({
-          sessionPublicKey: VALID_SESSION_PUBLIC_KEY,
-          payload: { sessionChallenge: 'random-nonce' },
-        } as never);
-        vi.mocked(rotateSessionOnRestore).mockResolvedValue(ROTATE_ROW);
-      });
-
-      it('rotates with the sessionId, hashed family and secret, a new hash, and the proven public key', async () => {
-        await postRestore(undefined, VALID_SESSION_COOKIE);
-        expect(rotateSessionOnRestore).toHaveBeenCalledWith(
-          VALID_SESSION_ID,
-          hashRestoreToken(VALID_RESTORE_FAMILY),
-          hashRestoreToken(VALID_RESTORE_SECRET),
-          expect.any(String),
-          VALID_SESSION_PUBLIC_KEY
-        );
-      });
-
-      it('issues a rotated cookie (new secret, same session id)', async () => {
-        const res = await postRestore(undefined, VALID_SESSION_COOKIE);
-        const raw = res.headers['set-cookie'];
-        const cookieStr = Array.isArray(raw) ? raw[0] : (raw as string);
-        expect(cookieStr).toContain(`ignoti_session=${VALID_SESSION_ID}.${VALID_RESTORE_FAMILY}.`);
-        expect(cookieStr).not.toContain(VALID_RESTORE_SECRET);
-      });
-
-      describe('with COOKIE_SECURE true', () => {
-        let original: unknown;
-        beforeEach(async () => {
-          const { config } = await import('../../config.js');
-          original = (config as Record<string, unknown>).COOKIE_SECURE;
-          (config as Record<string, unknown>).COOKIE_SECURE = true;
-        });
-        afterEach(async () => {
-          const { config } = await import('../../config.js');
-          (config as Record<string, unknown>).COOKIE_SECURE = original;
-        });
-
-        it('restores from the __Host- cookie', async () => {
-          const res = await postRestore(undefined, VALID_SESSION_COOKIE, '__Host-ignoti_session');
-          expect(res.statusCode).toBe(200);
-          const raw = res.headers['set-cookie'];
-          const cookies = Array.isArray(raw) ? raw : [raw as string];
-          expect(cookies).toHaveLength(1);
-          expect(cookies[0]).toContain(`__Host-ignoti_session=${VALID_SESSION_ID}.`);
-        });
-
-        it('migrates a session that still carries the bare cookie name', async () => {
-          const res = await postRestore(undefined, VALID_SESSION_COOKIE);
-          expect(res.statusCode).toBe(200);
-          const raw = res.headers['set-cookie'];
-          const cookies = Array.isArray(raw) ? raw : [raw as string];
-          expect(cookies[0]).toContain(`__Host-ignoti_session=${VALID_SESSION_ID}.`);
-          expect(cookies.some(c => /^ignoti_session=;/.test(c))).toBe(true);
-        });
-
-        it('prefers the __Host- cookie over a bare cookie set by another host', async () => {
-          await app.inject({
-            method: 'POST',
-            url: SESSION_RESTORE_URL,
-            body: { sessionBinding: VALID_SESSION_BINDING },
-            cookies: {
-              '__Host-ignoti_session': VALID_SESSION_COOKIE,
-              ignoti_session: `${VALID_SESSION_ID}.tossed-family.tossed-secret`,
-            },
-          });
-          expect(rotateSessionOnRestore).toHaveBeenCalledWith(
-            VALID_SESSION_ID,
-            hashRestoreToken(VALID_RESTORE_FAMILY),
-            hashRestoreToken(VALID_RESTORE_SECRET),
-            expect.any(String),
-            VALID_SESSION_PUBLIC_KEY
-          );
-        });
-      });
-
-      it('returns 200 with sessionId, userId, deviceId, and expiresAt', async () => {
-        const res = await postRestore(undefined, VALID_SESSION_COOKIE);
-        expect(res.statusCode).toBe(200);
-        expect(res.json()).toMatchObject({
-          sessionId: VALID_SESSION_ID,
-          userId: VALID_USER_ID,
-          deviceId: VALID_DEVICE_ID,
-          expiresAt: ROTATE_ROW.expires_at.getTime(),
         });
       });
     });

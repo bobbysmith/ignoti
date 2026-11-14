@@ -53,7 +53,7 @@ ignoti.onSessionChange(session => {
 ```
 
 Fires on: `login()` (on success), `logout()`, `restoreSession()` (on success only - a failed restore throws 
-`NO_KEYS` and does not fire), `revokeAllSessions()`, the silent session refresh after a 401 (which runs `restoreSession()` internally), `revokeSession()`/`revokeDevice()` when the revoked session or device is the current one, and lazily with `null` the first time `getSession()` is called after the in-memory session has passed its expiry.
+`NO_KEYS` and does not fire), `revokeAllSessions()`, `revokeSession()`/`revokeDevice()` when the revoked session or device is the current one, with `null` when the server answers a signed request with a 401 (the session was revoked or expired elsewhere), and lazily with `null` the first time `getSession()` is called after the in-memory session has passed its expiry.
 
 **Parameters**
 
@@ -151,16 +151,16 @@ Throws:
 
 ### `ignoti.logout()`
 
-Revokes the current session on the server, then clears local state and fires `onSessionChange(null)`. Local state is cleared **only after** the server confirms revocation. If the server call fails, the error is thrown and the session is left intact — the user stays logged in. Nothing is hidden: handle the error and decide whether to retry (calling `logout()` again). Await success before showing a logged-out UI.
+Revokes the current session on the server, then clears local state and fires `onSessionChange(null)`. Local state is cleared **only after** the server confirms revocation. If the server call fails, the error is thrown and the session is left intact: the user stays logged in. Nothing is hidden: handle the error and decide whether to retry (calling `logout()` again). Await success before showing a logged-out UI.
 
 No-op if not logged in.
 
 ```ts
 try {
   await ignoti.logout();
-  // logged out — server session revoked, cookie cleared
+  // logged out: server session revoked, session key deleted
 } catch (err) {
-  // still logged in — revocation did not complete; surface and offer retry
+  // still logged in: revocation did not complete; surface and offer retry
 }
 ```
 
@@ -174,9 +174,9 @@ Throws:
 
 ### `ignoti.restoreSession()`
 
-Restores a session after a page reload using the httpOnly session cookie and the session keypair stored at login. The session keeps the same key; no new key is generated. Throws `NO_KEYS` without contacting the server when no keypair is stored (site data cleared, or IndexedDB unavailable), in which case the user logs in again. Concurrent calls within a page are single-flighted (they share one attempt), so calling it more than once is safe.
+Restores a session after a page reload using the session ID and keypair stored in IndexedDB at login. It makes one signed `GET /api/sessions/current` request to confirm the session is still live. The session keeps the same key; no new key is generated. Throws `NO_KEYS` without contacting the server when nothing is stored (site data cleared, or IndexedDB unavailable), in which case the user logs in again. Concurrent calls within a page are single-flighted (they share one request), so calling it more than once is safe.
 
-In React, a `useRef` guard is optional — it avoids a redundant second call under Strict Mode double-invocation:
+In React, a `useRef` guard is optional: it avoids a redundant second call under Strict Mode double-invocation:
 
 ```ts
 const restored = useRef(false);
@@ -192,7 +192,7 @@ Returns: `Promise<void>`
 
 Throws:
 - `NOT_INITIALIZED`
-- `NO_KEYS` - no active session cookie, or session was expired or revoked
+- `NO_KEYS` - no stored session, or the server says it was expired or revoked
 - `API_ERROR` - network failure or non-401 server error
 
 ---
@@ -232,7 +232,7 @@ const headers = await ignoti.getSessionHeaders('GET', url);
 const res = await fetch(url, { headers });
 ```
 
-If the session is expired, automatically attempts to restore it before signing. Do not cache the result - each call generates a fresh signature with a unique nonce.
+Throws `NO_KEYS` once the session has passed its expiry; the user logs in again. Do not cache the result - each call generates a fresh signature with a unique nonce.
 
 Your backend validates these headers by forwarding them to the Ignoti server's `POST /api/sessions/verify` endpoint, which returns the authenticated `userId` on success. See [getting started, section 7](./getting-started.md#7-make-authenticated-requests) for a full example.
 
@@ -247,8 +247,7 @@ Returns: `Promise<Record<string, string>>`
 
 Throws:
 - `NOT_INITIALIZED`
-- `NO_KEYS` - no active session (also if the automatic restore of an expired session fails)
-- `API_ERROR` - network failure or server error during the automatic restore of an expired session
+- `NO_KEYS` - no active session, or the session has expired
 
 ---
 

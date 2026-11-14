@@ -27,9 +27,7 @@ const { mockIsWebAuthnSupported, mockCreatePasskey, mockGetPasskeyAssertion } = 
 const { mockSignDeviceBindingJWS } = vi.hoisted(() => ({ mockSignDeviceBindingJWS: vi.fn() }));
 
 const onUnauthorizedRef = vi.hoisted(() => ({
-  current: undefined as
-    | ((method: string, path: string) => Promise<Record<string, string>>)
-    | undefined,
+  current: undefined as ((sessionId: string) => Promise<void>) | undefined,
 }));
 vi.mock('@/api/root-jws.ts', () => ({ signDeviceBindingJWS: mockSignDeviceBindingJWS }));
 
@@ -55,7 +53,7 @@ const {
   mockRequestChallenge,
   mockLogin,
   mockCreateSession,
-  mockRestoreSession,
+  mockGetCurrentSession,
   mockRecoverAccount,
   mockGetDevices,
   mockRevokeDevice,
@@ -69,7 +67,7 @@ const {
   mockRequestChallenge: vi.fn(),
   mockLogin: vi.fn(),
   mockCreateSession: vi.fn(),
-  mockRestoreSession: vi.fn(),
+  mockGetCurrentSession: vi.fn(),
   mockRecoverAccount: vi.fn(),
   mockGetDevices: vi.fn(),
   mockRevokeDevice: vi.fn(),
@@ -102,7 +100,6 @@ vi.mock('@/api/client.ts', () => {
       requestChallenge: mockRequestChallenge,
       login: mockLogin,
       createSession: mockCreateSession,
-      restoreSession: mockRestoreSession,
       recoverAccount: mockRecoverAccount,
     };
     devices = {
@@ -111,6 +108,7 @@ vi.mock('@/api/client.ts', () => {
     };
     sessions = {
       getSessions: mockGetSessions,
+      getCurrentSession: mockGetCurrentSession,
       revokeSession: mockRevokeSession,
       revokeAllSessions: mockRevokeAllSessions,
     };
@@ -119,9 +117,7 @@ vi.mock('@/api/client.ts', () => {
   }
   return {
     ApiClient,
-    createApiClient: (opts: {
-      onUnauthorized?: (method: string, path: string) => Promise<Record<string, string>>;
-    }) => {
+    createApiClient: (opts: { onUnauthorized?: (sessionId: string) => Promise<void> }) => {
       onUnauthorizedRef.current = opts.onUnauthorized;
       return new ApiClient();
     },
@@ -155,6 +151,18 @@ function makeOptions(overrides: Record<string, unknown> = {}) {
     pubKeyCredParams: [{ type: 'public-key' as const, alg: -7 }],
     ...overrides,
   };
+}
+
+function storedSession(sessionId = 'sess-1') {
+  return { sessionId, privateKey: SESSION_PRIVATE_KEY, publicKey: SESSION_PUBLIC_KEY };
+}
+
+function currentSessionResponse(sessionId = 'sess-1') {
+  return { sessionId, userId: 'user-1', deviceId: 'device-1', expiresAt: Date.now() + 3_600_000 };
+}
+
+function unauthorized() {
+  return new IgnotiError('session_revoked', ErrorCodes.API_ERROR, undefined, 401);
 }
 
 function sdk() {
@@ -208,10 +216,7 @@ describe('Ignoti', () => {
     mockSignDeviceBindingJWS.mockResolvedValue('root-sig');
     mockSignSessionBindingJWS.mockResolvedValue('session-binding');
     mockApiClientSignRequest.mockResolvedValue('sig-abc');
-    mockKeyStoreLoad.mockResolvedValue({
-      privateKey: SESSION_PRIVATE_KEY,
-      publicKey: SESSION_PUBLIC_KEY,
-    });
+    mockKeyStoreLoad.mockResolvedValue(storedSession());
     mockKeyStoreSave.mockResolvedValue(true);
     mockKeyStoreClear.mockResolvedValue(undefined);
     mockCreateKeyStore.mockReturnValue({
@@ -305,99 +310,16 @@ describe('Ignoti', () => {
     });
   });
 
-  describe('cross-tab restore lock', () => {
-    function stubRestoreSuccess() {
-      mockRestoreSession.mockResolvedValue({
-        sessionId: 'sess-1',
-        userId: 'user-1',
-        deviceId: 'device-1',
-        expiresAt: Date.now() + 3_600_000,
-      });
-    }
-
-    // Queues callbacks per lock name, like navigator.locks in exclusive mode.
-    function stubLocks() {
-      const tails = new Map<string, Promise<unknown>>();
-      const request = vi.fn((name: string, callback: () => Promise<unknown>) => {
-        const run = (tails.get(name) ?? Promise.resolve()).then(callback);
-        tails.set(
-          name,
-          run.catch(() => undefined)
-        );
-        return run;
-      });
-      vi.stubGlobal('navigator', { locks: { request } });
-      return request;
-    }
-
-    it('takes a lock named after the backend URL', async () => {
-      const request = stubLocks();
-      stubRestoreSuccess();
-      await initializedSdk().restoreSession();
-      expect(request).toHaveBeenCalledTimes(1);
-      expect(request.mock.calls[0][0]).toBe('ignoti:restore:http://localhost');
-    });
-
-    it('runs restores from separate instances one at a time', async () => {
-      stubLocks();
-      const events: string[] = [];
-      let release: (() => void) | undefined;
-      mockRestoreSession
-        .mockImplementationOnce(async () => {
-          events.push('first start');
-          await new Promise<void>(resolve => {
-            release = resolve;
-          });
-          events.push('first end');
-          return { sessionId: 's', userId: 'u', deviceId: 'd', expiresAt: Date.now() + 1000 };
-        })
-        .mockImplementationOnce(async () => {
-          events.push('second start');
-          return { sessionId: 's', userId: 'u', deviceId: 'd', expiresAt: Date.now() + 1000 };
-        });
-
-      const tabA = initializedSdk().restoreSession();
-      const tabB = initializedSdk().restoreSession();
-      await vi.waitFor(() => expect(events).toEqual(['first start']));
-      release?.();
-      await Promise.all([tabA, tabB]);
-
-      expect(events).toEqual(['first start', 'first end', 'second start']);
-    });
-
-    it('releases the lock when a restore fails', async () => {
-      stubLocks();
-      mockRestoreSession.mockRejectedValueOnce(new Error('network error'));
-      await expect(initializedSdk().restoreSession()).rejects.toThrow('network error');
-      stubRestoreSuccess();
-      await expect(initializedSdk().restoreSession()).resolves.toBeUndefined();
-    });
-
-    it.each([
-      ['navigator has no locks', {}],
-      ['navigator does not exist', undefined],
-    ])('restores without a lock when %s', async (_label, navigatorValue) => {
-      vi.stubGlobal('navigator', navigatorValue);
-      stubRestoreSuccess();
-      const g = initializedSdk();
-      await g.restoreSession();
-      expect(g.getSession()).toMatchObject({ sessionId: 'sess-1' });
-    });
-  });
-
   describe('session keypair persistence', () => {
     it('scopes the stored keypair to the backend URL', () => {
       new Ignoti({ backendUrl: 'https://auth.example.com/' });
       expect(mockCreateKeyStore).toHaveBeenCalledWith('https://auth.example.com');
     });
 
-    it('stores the keypair after the server creates the session', async () => {
+    it('stores the session id and keypair after the server creates the session', async () => {
       await withSession();
       expect(mockKeyStoreSave).toHaveBeenCalledTimes(1);
-      expect(mockKeyStoreSave).toHaveBeenCalledWith({
-        privateKey: SESSION_PRIVATE_KEY,
-        publicKey: SESSION_PUBLIC_KEY,
-      });
+      expect(mockKeyStoreSave).toHaveBeenCalledWith(storedSession('sess-1'));
       expect(mockCreateSession.mock.invocationCallOrder[0]).toBeLessThan(
         mockKeyStoreSave.mock.invocationCallOrder[0]
       );
@@ -427,6 +349,7 @@ describe('Ignoti', () => {
       mockRevokeAllSessions.mockResolvedValue({ revoked: 1 });
       await g.revokeAllSessions();
       expect(mockKeyStoreClear).toHaveBeenCalledTimes(1);
+      expect(mockKeyStoreClear).toHaveBeenCalledWith('sess-1');
     });
   });
 
@@ -444,7 +367,7 @@ describe('Ignoti', () => {
         expect.any(String)
       );
       expect(g.getSession()).toBeNull();
-      expect(mockKeyStoreClear).toHaveBeenCalledTimes(1);
+      expect(mockKeyStoreClear).toHaveBeenCalledWith(sessionId);
     });
 
     it('keeps the session and rethrows when server revocation fails', async () => {
@@ -554,24 +477,12 @@ describe('Ignoti', () => {
       await expect(g.getSessionHeaders('GET', DATA_URL)).rejects.toThrow(IgnotiError);
     });
 
-    it('propagates restore error when session is expired and restore fails', async () => {
+    it('throws NO_KEYS for an expired session without calling the server', async () => {
       const { g } = await withSession({ expiresAt: Date.now() - 1000 });
-      mockKeyStoreLoad.mockRejectedValue(new Error('restore failed'));
-      await expect(g.getSessionHeaders('GET', DATA_URL)).rejects.toThrow('restore failed');
-    });
-
-    it('stops attempting restore after the failure cap, same as the 401 interceptor', async () => {
-      const { g } = await withSession({ expiresAt: Date.now() - 1000 });
-      mockKeyStoreLoad.mockClear();
-      mockKeyStoreLoad.mockRejectedValue(new Error('restore failed'));
-
-      for (let i = 0; i < 3; i++) {
-        await expect(g.getSessionHeaders('GET', DATA_URL)).rejects.toThrow('restore failed');
-      }
-
       const err = (await g.getSessionHeaders('GET', DATA_URL).catch(e => e)) as IgnotiError;
-      expect(err.code).toBe('NO_KEYS');
-      expect(mockKeyStoreLoad).toHaveBeenCalledTimes(3);
+      expect(err.code).toBe(ErrorCodes.NO_KEYS);
+      expect(mockGetCurrentSession).not.toHaveBeenCalled();
+      expect(g.getSession()).toBeNull();
     });
 
     it('returns Authorization, Nonce, Timestamp, and Signature headers', async () => {
@@ -584,75 +495,12 @@ describe('Ignoti', () => {
       expect(headers['X-Ignoti-Timestamp']).toMatch(/^\d+$/);
       expect(headers['X-Ignoti-Signature']).toBe('sig-abc');
     });
-
-    it('proactively restores when expired and returns headers from the new session', async () => {
-      const { g } = await withSession({ expiresAt: Date.now() - 1000 });
-      mockKeyStoreLoad.mockResolvedValue({
-        privateKey: SESSION_PRIVATE_KEY,
-        publicKey: SESSION_PUBLIC_KEY,
-      });
-      mockSignSessionBindingJWS.mockResolvedValue('restore-binding');
-      mockRestoreSession.mockResolvedValue({
-        sessionId: 'sess-restored',
-        userId: 'user-1',
-        deviceId: 'device-1',
-        expiresAt: Date.now() + 3_600_000,
-      });
-
-      const headers = await g.getSessionHeaders('GET', DATA_URL);
-
-      expect(mockRestoreSession).toHaveBeenCalledTimes(1);
-      expect(headers.Authorization).toBe('Ignoti-Session sess-restored');
-      expect(headers['X-Ignoti-Signature']).toBe('sig-abc');
-    });
-
-    it('throws NO_KEYS if a concurrent logout clears the session during the restore', async () => {
-      const { g } = await withSession({ expiresAt: Date.now() - 1000 });
-      mockKeyStoreLoad.mockResolvedValue({
-        privateKey: SESSION_PRIVATE_KEY,
-        publicKey: SESSION_PUBLIC_KEY,
-      });
-      mockSignSessionBindingJWS.mockResolvedValue('restore-binding');
-      mockRestoreSession.mockResolvedValue({
-        sessionId: 'sess-restored',
-        userId: 'user-1',
-        deviceId: 'device-1',
-        expiresAt: Date.now() + 3_600_000,
-      });
-      mockRevokeSession.mockResolvedValue({ ok: true });
-
-      // The restore's success notification lands in the gap before
-      // getSessionHeaders reads the session back; logout() nulls it synchronously.
-      let loggedOut = false;
-      g.onSessionChange(session => {
-        if (session && !loggedOut) {
-          loggedOut = true;
-          void g.logout();
-        }
-      });
-
-      const err = (await g.getSessionHeaders('GET', DATA_URL).catch(e => e)) as IgnotiError;
-      expect(err).toBeInstanceOf(IgnotiError);
-      expect(err.code).toBe(ErrorCodes.NO_KEYS);
-    });
   });
 
   describe('restoreSession single-flight', () => {
     it('deduplicates concurrent restoreSession() calls into one attempt', async () => {
       const g = initializedSdk();
-      mockKeyStoreLoad.mockClear();
-      mockRestoreSession.mockClear();
-      mockKeyStoreLoad.mockResolvedValue({
-        privateKey: SESSION_PRIVATE_KEY,
-        publicKey: SESSION_PUBLIC_KEY,
-      });
-      mockSignSessionBindingJWS.mockResolvedValue('restore-binding');
-      mockRestoreSession.mockResolvedValue({
-        sessionId: 'sess-restored',
-        userId: 'user-1',
-        deviceId: 'device-1',
-        expiresAt: Date.now() + 3_600_000,
-      });
+      mockGetCurrentSession.mockResolvedValue(currentSessionResponse());
       const cb = vi.fn();
       g.onSessionChange(cb);
 
@@ -660,7 +508,7 @@ describe('Ignoti', () => {
 
       // One shared attempt: one key load, one network call, one notification.
       expect(mockKeyStoreLoad).toHaveBeenCalledTimes(1);
-      expect(mockRestoreSession).toHaveBeenCalledTimes(1);
+      expect(mockGetCurrentSession).toHaveBeenCalledTimes(1);
       expect(cb).toHaveBeenCalledTimes(1);
     });
   });
@@ -918,17 +766,8 @@ describe('Ignoti', () => {
       const cb = vi.fn();
       const g = initializedSdk();
       g.onSessionChange(cb);
-      mockKeyStoreLoad.mockResolvedValue({
-        privateKey: SESSION_PRIVATE_KEY,
-        publicKey: SESSION_PUBLIC_KEY,
-      });
-      mockSignSessionBindingJWS.mockResolvedValue('restore-binding');
-      mockRestoreSession.mockResolvedValue({
-        sessionId: 'sess-restored',
-        userId: 'user-1',
-        deviceId: 'device-1',
-        expiresAt: Date.now() + 3_600_000,
-      });
+      mockKeyStoreLoad.mockResolvedValue(storedSession('sess-restored'));
+      mockGetCurrentSession.mockResolvedValue(currentSessionResponse('sess-restored'));
       await g.restoreSession();
       expect(cb).toHaveBeenCalledTimes(1);
       expect(cb).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'sess-restored' }));
@@ -985,141 +824,43 @@ describe('Ignoti', () => {
     function capturedOnUnauthorized() {
       const cb = onUnauthorizedRef.current;
       if (!cb) {
-        throw new Error('onUnauthorized not captured — was Ignoti constructed?');
+        throw new Error('onUnauthorized not captured, was Ignoti constructed?');
       }
       return cb;
     }
 
-    function stubRestoreSuccess(sessionId = 'sess-restored') {
-      mockKeyStoreLoad.mockResolvedValue({
-        privateKey: SESSION_PRIVATE_KEY,
-        publicKey: SESSION_PUBLIC_KEY,
-      });
-      mockSignSessionBindingJWS.mockResolvedValue('restore-binding');
-      mockRestoreSession.mockResolvedValue({
-        sessionId,
-        userId: 'user-1',
-        deviceId: 'device-1',
-        expiresAt: Date.now() + 3_600_000,
-      });
-    }
+    it('ends the current session when its request gets a 401', async () => {
+      const { g, sessionId } = await withSession();
+      const cb = vi.fn();
+      g.onSessionChange(cb);
 
-    it('restores session, re-signs, and returns fresh session headers', async () => {
-      await withSession();
-      stubRestoreSuccess();
-      const onUnauthorized = capturedOnUnauthorized();
+      await capturedOnUnauthorized()(sessionId);
 
-      const headers = await onUnauthorized('GET', '/api/devices');
-
-      expect(mockRestoreSession).toHaveBeenCalledTimes(1);
-      expect(headers.Authorization).toBe('Ignoti-Session sess-restored');
-      expect(headers['X-Ignoti-Signature']).toBe('sig-abc');
-      expect(headers['X-Ignoti-Nonce']).toMatch(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
-      );
-      expect(headers['X-Ignoti-Timestamp']).toMatch(/^\d+$/);
+      expect(g.getSession()).toBeNull();
+      expect(mockKeyStoreClear).toHaveBeenCalledWith(sessionId);
+      expect(cb).toHaveBeenCalledWith(null);
     });
 
-    it('uppercases the http method in the signed payload', async () => {
-      await withSession();
-      stubRestoreSuccess();
-      const onUnauthorized = capturedOnUnauthorized();
-
-      await onUnauthorized('delete', '/api/sessions/sess-1');
-
-      expect(mockApiClientSignRequest).toHaveBeenLastCalledWith(
-        expect.objectContaining({ htm: 'DELETE', htu: 'http://localhost/api/sessions/sess-1' }),
-        expect.anything()
-      );
-    });
-
-    it('deduplicates concurrent restore calls', async () => {
-      await withSession();
-      stubRestoreSuccess();
-      const onUnauthorized = capturedOnUnauthorized();
-
-      await Promise.all([
-        onUnauthorized('GET', '/api/devices'),
-        onUnauthorized('GET', '/api/sessions'),
-      ]);
-
-      expect(mockRestoreSession).toHaveBeenCalledTimes(1);
-    });
-
-    it('propagates restore failure to the caller', async () => {
-      await withSession();
-      mockKeyStoreLoad.mockRejectedValue(new Error('restore failed'));
-      const onUnauthorized = capturedOnUnauthorized();
-
-      await expect(onUnauthorized('GET', '/api/devices')).rejects.toThrow('restore failed');
-    });
-
-    it('updates the active session after a successful restore', async () => {
+    it('leaves a newer session alone when a 401 arrives for an older one', async () => {
       const { g } = await withSession();
-      stubRestoreSuccess('sess-brand-new');
-      const onUnauthorized = capturedOnUnauthorized();
+      const cb = vi.fn();
+      g.onSessionChange(cb);
 
-      await onUnauthorized('GET', '/api/devices');
+      await capturedOnUnauthorized()('sess-old');
 
-      expect(g.getSession()?.sessionId).toBe('sess-brand-new');
+      expect(g.getSession()).toMatchObject({ sessionId: 'sess-1' });
+      expect(mockKeyStoreClear).toHaveBeenCalledWith('sess-old');
+      expect(cb).not.toHaveBeenCalled();
     });
 
-    it('stops attempting restore after three consecutive failures', async () => {
-      await withSession();
-      mockKeyStoreLoad.mockClear();
-      mockKeyStoreLoad.mockRejectedValue(new Error('restore failed'));
-      const onUnauthorized = capturedOnUnauthorized();
+    it('does not retry or call the server', async () => {
+      const { sessionId } = await withSession();
+      mockApiClientSignRequest.mockClear();
 
-      for (let i = 0; i < 3; i++) {
-        await expect(onUnauthorized('GET', '/api/devices')).rejects.toThrow('restore failed');
-      }
+      await capturedOnUnauthorized()(sessionId);
 
-      const err = (await onUnauthorized('GET', '/api/devices').catch(e => e)) as IgnotiError;
-      expect(err.code).toBe('NO_KEYS');
-      expect(mockKeyStoreLoad).toHaveBeenCalledTimes(3);
-    });
-
-    it('counts one failure per restore attempt, not per concurrent caller', async () => {
-      await withSession();
-      mockKeyStoreLoad.mockClear();
-      mockKeyStoreLoad.mockRejectedValue(new Error('restore failed'));
-      const onUnauthorized = capturedOnUnauthorized();
-
-      // Three concurrent 401s share one failed restore attempt
-      const results = await Promise.allSettled([
-        onUnauthorized('GET', '/api/devices'),
-        onUnauthorized('GET', '/api/sessions'),
-        onUnauthorized('DELETE', '/api/sessions/sess-1'),
-      ]);
-      expect(results.every(r => r.status === 'rejected')).toBe(true);
-      expect(mockKeyStoreLoad).toHaveBeenCalledTimes(1);
-
-      // Two more real attempts remain before the cap trips
-      await expect(onUnauthorized('GET', '/api/devices')).rejects.toThrow('restore failed');
-      await expect(onUnauthorized('GET', '/api/devices')).rejects.toThrow('restore failed');
-      const err = (await onUnauthorized('GET', '/api/devices').catch(e => e)) as IgnotiError;
-      expect(err.code).toBe('NO_KEYS');
-      expect(mockKeyStoreLoad).toHaveBeenCalledTimes(3);
-    });
-
-    it('resets the failure count after a successful restore', async () => {
-      await withSession();
-      const onUnauthorized = capturedOnUnauthorized();
-
-      mockKeyStoreLoad
-        .mockRejectedValueOnce(new Error('restore failed'))
-        .mockRejectedValueOnce(new Error('restore failed'));
-      await expect(onUnauthorized('GET', '/api/devices')).rejects.toThrow('restore failed');
-      await expect(onUnauthorized('GET', '/api/devices')).rejects.toThrow('restore failed');
-
-      stubRestoreSuccess();
-      await onUnauthorized('GET', '/api/devices');
-
-      // Three more real attempts are allowed, proving the count was reset
-      mockKeyStoreLoad.mockRejectedValue(new Error('restore failed'));
-      for (let i = 0; i < 3; i++) {
-        await expect(onUnauthorized('GET', '/api/devices')).rejects.toThrow('restore failed');
-      }
+      expect(mockGetCurrentSession).not.toHaveBeenCalled();
+      expect(mockApiClientSignRequest).not.toHaveBeenCalled();
     });
   });
 
@@ -1129,103 +870,57 @@ describe('Ignoti', () => {
       await expect(g.restoreSession()).rejects.toThrow(IgnotiError);
     });
 
-    function stubRestoreMocks(serverResult: 'success' | 'failure') {
-      mockKeyStoreLoad.mockResolvedValue({
-        privateKey: SESSION_PRIVATE_KEY,
-        publicKey: SESSION_PUBLIC_KEY,
-      });
-      mockSignSessionBindingJWS.mockResolvedValue('restore-binding');
-      if (serverResult === 'success') {
-        mockRestoreSession.mockResolvedValue({
-          sessionId: 'sess-old',
-          userId: 'user-1',
-          deviceId: 'device-1',
-          expiresAt: Date.now() + 3_600_000,
-        });
-      } else {
-        mockRestoreSession.mockRejectedValue(new Error('gone'));
-      }
-    }
-
-    it('always attempts restore regardless of local state', async () => {
-      stubRestoreMocks('success');
-      const g = initializedSdk();
-      await g.restoreSession();
-      expect(mockRestoreSession).toHaveBeenCalledWith('restore-binding');
-    });
-
-    it('sets session from server response on success', async () => {
-      stubRestoreMocks('success');
-      const g = initializedSdk();
-      await g.restoreSession();
-      expect(g.getSession()).toMatchObject({ sessionId: 'sess-old', userId: 'user-1' });
-    });
-
-    it('signs the JWS with a random nonce as sessionChallenge', async () => {
-      stubRestoreMocks('success');
-      const g = initializedSdk();
-      await g.restoreSession();
-      const [claims, ,] = mockSignSessionBindingJWS.mock.calls[0];
-      expect(typeof claims.sessionChallenge).toBe('string');
-      expect(claims.sessionChallenge.length).toBeGreaterThan(0);
-    });
-
-    it('converts a 401 API error to NO_ACTIVE_SESSION IgnotiError', async () => {
-      mockKeyStoreLoad.mockResolvedValue({
-        privateKey: SESSION_PRIVATE_KEY,
-        publicKey: SESSION_PUBLIC_KEY,
-      });
-      mockSignSessionBindingJWS.mockResolvedValue('restore-binding');
-      mockRestoreSession.mockRejectedValue(
-        new IgnotiError('unauthorized', ErrorCodes.API_ERROR, undefined, 401)
-      );
-
-      const err = await initializedSdk()
-        .restoreSession()
-        .catch(e => e);
-      expect(err).toBeInstanceOf(IgnotiError);
-      expect((err as IgnotiError).message).toContain('No active session');
-    });
-
-    it('rethrows non-401 errors unchanged', async () => {
-      mockKeyStoreLoad.mockResolvedValue({
-        privateKey: SESSION_PRIVATE_KEY,
-        publicKey: SESSION_PUBLIC_KEY,
-      });
-      mockSignSessionBindingJWS.mockResolvedValue('restore-binding');
-      mockRestoreSession.mockRejectedValue(new Error('network error'));
-
-      const err = await initializedSdk()
-        .restoreSession()
-        .catch(e => e);
-      expect(err).toBeInstanceOf(Error);
-      expect(err).not.toBeInstanceOf(IgnotiError);
-      expect(err.message).toBe('network error');
-    });
-
-    it('signs with the stored keypair and never generates a new one', async () => {
-      stubRestoreMocks('success');
+    it('signs a GET of the current session with the stored id and key', async () => {
+      mockGetCurrentSession.mockResolvedValue(currentSessionResponse());
       await initializedSdk().restoreSession();
-      expect(mockSignSessionBindingJWS).toHaveBeenCalledWith(
-        expect.anything(),
-        SESSION_PRIVATE_KEY,
-        SESSION_PUBLIC_KEY
+
+      expect(mockApiClientSignRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          htm: 'GET',
+          htu: 'http://localhost/api/sessions/current',
+          sessionId: 'sess-1',
+        }),
+        SESSION_PRIVATE_KEY
       );
+      expect(mockGetCurrentSession).toHaveBeenCalledWith(
+        'sess-1',
+        expect.any(Number),
+        'sig-abc',
+        expect.any(String)
+      );
+    });
+
+    it('sets the session from the server response', async () => {
+      mockGetCurrentSession.mockResolvedValue(currentSessionResponse());
+      const g = initializedSdk();
+      await g.restoreSession();
+      expect(g.getSession()).toMatchObject({
+        sessionId: 'sess-1',
+        userId: 'user-1',
+        deviceId: 'device-1',
+      });
+    });
+
+    it('never generates a new key or binds a new session', async () => {
+      mockGetCurrentSession.mockResolvedValue(currentSessionResponse());
+      await initializedSdk().restoreSession();
       expect(mockGenerateSessionKeypair).not.toHaveBeenCalled();
+      expect(mockSignSessionBindingJWS).not.toHaveBeenCalled();
+      expect(mockCreateSession).not.toHaveBeenCalled();
       expect(mockKeyStoreSave).not.toHaveBeenCalled();
     });
 
-    it('throws NO_KEYS without calling the server when no keypair is stored', async () => {
+    it('throws NO_KEYS without calling the server when nothing is stored', async () => {
       mockKeyStoreLoad.mockResolvedValue(null);
       const err = (await initializedSdk()
         .restoreSession()
         .catch(e => e)) as IgnotiError;
       expect(err.code).toBe('NO_KEYS');
-      expect(mockRestoreSession).not.toHaveBeenCalled();
+      expect(mockGetCurrentSession).not.toHaveBeenCalled();
       expect(mockGenerateSessionKeypair).not.toHaveBeenCalled();
     });
 
-    it('falls back to the in-memory keypair when storage holds none', async () => {
+    it('falls back to the in-memory session when storage holds none', async () => {
       const memoryPrivate = new Uint8Array(32).fill(7);
       const memoryPublic = new Uint8Array(32).fill(8);
       stubLoginMocks();
@@ -1235,49 +930,81 @@ describe('Ignoti', () => {
       });
       const g = initializedSdk();
       await g.login();
-      stubRestoreMocks('success');
       mockKeyStoreLoad.mockResolvedValue(null);
-      mockSignSessionBindingJWS.mockClear();
+      mockGetCurrentSession.mockResolvedValue(currentSessionResponse());
+      mockApiClientSignRequest.mockClear();
 
       await g.restoreSession();
 
-      expect(mockSignSessionBindingJWS).toHaveBeenCalledWith(
-        expect.anything(),
-        memoryPrivate,
-        memoryPublic
+      expect(mockApiClientSignRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ sessionId: 'sess-1' }),
+        memoryPrivate
       );
-      expect(g.getSession()).toMatchObject({ sessionId: 'sess-old' });
+      expect(g.getSession()).toMatchObject({ sessionId: 'sess-1' });
     });
 
-    it('clears the stored keypair when the server rejects it with a 401', async () => {
-      mockRestoreSession.mockRejectedValue(
-        new IgnotiError('unauthorized', ErrorCodes.API_ERROR, undefined, 401)
-      );
-      await expect(initializedSdk().restoreSession()).rejects.toMatchObject({ code: 'NO_KEYS' });
-      expect(mockKeyStoreClear).toHaveBeenCalledTimes(1);
+    it('converts a 401 to NO_KEYS and clears that stored session', async () => {
+      mockGetCurrentSession.mockRejectedValue(unauthorized());
+      const g = initializedSdk();
+      const err = (await g.restoreSession().catch(e => e)) as IgnotiError;
+      expect(err.code).toBe('NO_KEYS');
+      expect(err.message).toContain('No active session');
+      expect(mockKeyStoreClear).toHaveBeenCalledWith('sess-1');
+      expect(g.getSession()).toBeNull();
     });
 
-    it('does not clear storage when a 401 rejects the in-memory keypair', async () => {
+    it('ends the in-memory session when the server rejects it with a 401', async () => {
       const { g } = await withSession();
+      const cb = vi.fn();
+      g.onSessionChange(cb);
       mockKeyStoreLoad.mockResolvedValue(null);
-      mockRestoreSession.mockRejectedValue(
-        new IgnotiError('unauthorized', ErrorCodes.API_ERROR, undefined, 401)
-      );
+      mockGetCurrentSession.mockRejectedValue(unauthorized());
+
       await expect(g.restoreSession()).rejects.toMatchObject({ code: 'NO_KEYS' });
-      expect(mockKeyStoreClear).not.toHaveBeenCalled();
+
+      expect(g.getSession()).toBeNull();
+      expect(cb).toHaveBeenCalledWith(null);
     });
 
-    it('keeps the stored keypair on a non-401 failure', async () => {
-      mockRestoreSession.mockRejectedValue(new Error('network error'));
+    it('rethrows non-401 errors and keeps the stored session', async () => {
+      mockGetCurrentSession.mockRejectedValue(new Error('network error'));
       await expect(initializedSdk().restoreSession()).rejects.toThrow('network error');
       expect(mockKeyStoreClear).not.toHaveBeenCalled();
     });
 
+    it('keeps a session from a login that finished while the check was in flight', async () => {
+      let respond: ((value: unknown) => void) | undefined;
+      mockGetCurrentSession.mockReturnValue(
+        new Promise(resolve => {
+          respond = resolve;
+        })
+      );
+      mockKeyStoreLoad.mockResolvedValue(storedSession('sess-old'));
+      const g = initializedSdk();
+      const restoring = g.restoreSession();
+      await vi.waitFor(() => expect(respond).toBeDefined());
+
+      stubLoginMocks();
+      await g.login();
+      respond?.(currentSessionResponse('sess-old'));
+      await restoring;
+
+      expect(g.getSession()).toMatchObject({ sessionId: 'sess-1' });
+    });
+
     it('leaves session null when restore fails', async () => {
-      stubRestoreMocks('failure');
+      mockGetCurrentSession.mockRejectedValue(new Error('gone'));
       const g = initializedSdk();
       await expect(g.restoreSession()).rejects.toThrow();
       expect(g.getSession()).toBeNull();
+    });
+
+    it('does not use the Web Locks API', async () => {
+      const request = vi.fn();
+      vi.stubGlobal('navigator', { locks: { request } });
+      mockGetCurrentSession.mockResolvedValue(currentSessionResponse());
+      await initializedSdk().restoreSession();
+      expect(request).not.toHaveBeenCalled();
     });
   });
 

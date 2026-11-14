@@ -31,7 +31,12 @@ vi.mock('../../plugins/session-auth.js', () => ({
     app.decorateRequest('sessionContext', null);
   },
   requireSession: vi.fn(async (req: FastifyRequest) => {
-    req.sessionContext = { sessionId: SESSION_ID, userId: USER_ID, deviceId: DEVICE_ID };
+    req.sessionContext = {
+      sessionId: SESSION_ID,
+      userId: USER_ID,
+      deviceId: DEVICE_ID,
+      expiresAt: new Date('2024-01-08T00:00:00Z'),
+    };
   }),
 }));
 
@@ -80,7 +85,12 @@ describe('devices', () => {
 
     beforeEach(() => {
       vi.mocked(requireSession).mockImplementation(async (req: FastifyRequest) => {
-        req.sessionContext = { sessionId: SESSION_ID, userId: USER_ID, deviceId: DEVICE_ID };
+        req.sessionContext = {
+          sessionId: SESSION_ID,
+          userId: USER_ID,
+          deviceId: DEVICE_ID,
+          expiresAt: new Date('2024-01-08T00:00:00Z'),
+        };
       });
       vi.mocked(getDevicesForUser).mockReset();
     });

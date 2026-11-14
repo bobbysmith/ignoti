@@ -19,6 +19,7 @@ export interface SessionContext {
   sessionId: string;
   userId: string;
   deviceId: string;
+  expiresAt: Date;
 }
 
 /**
@@ -37,7 +38,7 @@ export interface SessionVerifyInput {
 }
 
 export type SessionVerifyResult =
-  | { ok: true; context: SessionContext; expiresAt: Date }
+  | { ok: true; context: SessionContext }
   | { ok: false; code: ServerErrorCode };
 
 declare module 'fastify' {
@@ -163,8 +164,8 @@ export async function verifySessionAuth(
       sessionId,
       userId: session.user_id,
       deviceId: session.device_id,
+      expiresAt: session.expires_at,
     },
-    expiresAt: session.expires_at,
   };
 }
 

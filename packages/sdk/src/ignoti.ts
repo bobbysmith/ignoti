@@ -4,10 +4,10 @@
  *   2. Device identity (WebAuthn passkey) - daily auth.
  *   3. Session identity (ephemeral Ed25519) - silent request signing.
  *
- * Session identity lives in an httpOnly cookie set by the server plus a session
- * keypair generated via WebCrypto at login. The keypair is kept in IndexedDB so
- * that restoreSession() can resume the session after a page reload; a session
- * keeps the same key for its whole life. The SDK persists nothing else.
+ * Session identity is a session id plus a keypair generated via WebCrypto at
+ * login. Both are kept in IndexedDB so that restoreSession() can resume the
+ * session after a page reload; a session keeps the same key for its whole life.
+ * The SDK persists nothing else, and no cookies are used.
  *
  * The session private key is non-extractable - its bytes never enter the JS
  * heap, in memory or in storage. Root key
@@ -29,7 +29,6 @@ import {
   API_ENDPOINTS,
   ERROR_MESSAGES,
   HTTP_HEADERS,
-  RETRY,
   SESSION_AUTH_SCHEME,
   UA_HINTS,
 } from './constants';
@@ -41,7 +40,11 @@ import {
   toBase64,
 } from './core/crypto';
 import { ErrorCodes, IgnotiError } from './core/errors';
-import { createSessionKeyStore, type SessionKeyStore } from './core/session-key-store';
+import {
+  createSessionKeyStore,
+  type SessionKeyStore,
+  type StoredSession,
+} from './core/session-key-store';
 import type {
   CreateIdentityResult,
   DeviceInfo,
@@ -68,14 +71,13 @@ export class Ignoti {
   private session: ActiveSession | null = null;
   private readonly sessionKeys: SessionKeyStore;
   private restorePromise: Promise<void> | null = null;
-  private restoreFailures = 0;
   private sessionChangeCallback: ((session: SessionInfo | null) => void) | null = null;
 
   constructor(options: IgnotiOptions) {
     this.apiClient = createApiClient({
       baseUrl: options.backendUrl,
       ...options.apiClientOptions,
-      onUnauthorized: (m, p) => this.handleUnauthorized(m, p),
+      onUnauthorized: sessionId => this.handleUnauthorized(sessionId),
     });
     this.backendUrl = options.backendUrl.replace(/\/$/, '');
     this.sessionKeys = createSessionKeyStore(this.backendUrl);
@@ -98,72 +100,21 @@ export class Ignoti {
   }
 
   /**
-   * Automatic-recovery restore. Applies the failure gate: after
-   * RETRY.MAX_RESTORE_FAILURES consecutive failures no new attempt starts
-   * until a restore or login succeeds. Joins an in-flight attempt if one exists.
-   */
-  private async restoreOnce(): Promise<void> {
-    if (!this.restorePromise && this.restoreFailures >= RETRY.MAX_RESTORE_FAILURES) {
-      throw new IgnotiError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
-    }
-    await this.dedupedRestore();
-  }
-
-  /**
    * Single-flights the restore so concurrent callers on this instance (a
-   * StrictMode double-invoke, or an automatic recovery overlapping an explicit
-   * restoreSession()) share one attempt and rotate the restore cookie once.
-   * Failure count increments once per attempt.
+   * StrictMode double-invoke, say) share one request.
    */
   private dedupedRestore(): Promise<void> {
     if (!this.restorePromise) {
-      this.restorePromise = this.withRestoreLock(() => this.performRestore())
-        .then(() => {
-          this.restoreFailures = 0;
-        })
-        .catch(error => {
-          this.restoreFailures++;
-          throw error;
-        })
-        .finally(() => {
-          this.restorePromise = null;
-        });
+      this.restorePromise = this.performRestore().finally(() => {
+        this.restorePromise = null;
+      });
     }
     return this.restorePromise;
   }
 
-  /**
-   * Serializes restores across tabs. Each restore rotates the session cookie,
-   * and the server revokes a session when a superseded cookie is presented.
-   * Runs unlocked where the Web Locks API is unavailable.
-   */
-  private async withRestoreLock(restore: () => Promise<void>): Promise<void> {
-    const locks = globalThis.navigator?.locks;
-    if (!locks) {
-      return restore();
-    }
-    await locks.request(`ignoti:restore:${this.backendUrl}`, restore);
-  }
-
-  private async handleUnauthorized(method: string, path: string): Promise<Record<string, string>> {
-    await this.restoreOnce();
-    const { sessionId } = this.requireActiveSession();
-    const iat = Math.floor(Date.now() / 1000);
-    const jti = crypto.randomUUID();
-    const signature = await this.signWithSessionKey({
-      htm: method.toUpperCase(),
-      htu: this.backendHtu(path),
-      iat,
-      jti,
-      sessionId,
-    });
-
-    return {
-      [HTTP_HEADERS.AUTHORIZATION]: `${SESSION_AUTH_SCHEME} ${sessionId}`,
-      [HTTP_HEADERS.SESSION_NONCE]: jti,
-      [HTTP_HEADERS.SESSION_TIMESTAMP]: String(iat),
-      [HTTP_HEADERS.SESSION_SIGNATURE]: signature,
-    };
+  /** A signed request for `sessionId` got a 401, so that session is dead. */
+  private async handleUnauthorized(sessionId: string): Promise<void> {
+    await this.endSession(sessionId);
   }
 
   onSessionChange(callback: (session: SessionInfo | null) => void): void {
@@ -187,54 +138,74 @@ export class Ignoti {
   }
 
   /**
-   * Resumes the session bound to the stored keypair. Falls back to the
-   * in-memory keypair when storage holds none. Never generates a new key:
+   * Resumes the stored session, or the in-memory one when storage holds none,
+   * by asking the server whether it is still live. Never generates a new key:
    * the server only accepts the key the session was created with.
    */
   private async performRestore(): Promise<void> {
-    const stored = await this.sessionKeys.load();
-    const keyPair =
-      stored ??
-      (this.session && {
-        privateKey: this.session.sessionPrivateKey,
-        publicKey: this.session.sessionPublicKey,
-      });
-    if (!keyPair) {
+    const candidate = (await this.sessionKeys.load()) ?? this.inMemorySession();
+    if (!candidate) {
       throw new IgnotiError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
     }
+    const { sessionId, privateKey, publicKey } = candidate;
+    const iat = Math.floor(Date.now() / 1000);
+    const jti = crypto.randomUUID();
+    const signature = await ApiClient.signRequest(
+      {
+        htm: 'GET',
+        htu: this.backendHtu(API_ENDPOINTS.SESSIONS.CURRENT),
+        iat,
+        jti,
+        sessionId,
+      },
+      privateKey
+    );
+
+    let response: Awaited<ReturnType<ApiClient['sessions']['getCurrentSession']>>;
     try {
-      const nonce = crypto.randomUUID();
-      const sessionBinding = await signSessionBindingJWS(
-        { sessionChallenge: nonce },
-        keyPair.privateKey,
-        keyPair.publicKey
-      );
-      const response = await this.apiClient.auth.restoreSession(sessionBinding);
-      this.session = {
-        sessionId: response.sessionId,
-        userId: response.userId,
-        deviceId: response.deviceId,
-        expiresAt: response.expiresAt,
-        sessionPrivateKey: keyPair.privateKey,
-        sessionPublicKey: keyPair.publicKey,
-      };
-      this.notifySessionChange();
+      response = await this.apiClient.sessions.getCurrentSession(sessionId, iat, signature, jti);
     } catch (error) {
       if (error instanceof IgnotiError && error.httpStatus === 401) {
-        if (stored) {
-          await this.sessionKeys.clear();
-        }
+        await this.endSession(sessionId);
         throw new IgnotiError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
       }
       throw error;
     }
+
+    // A login that finished while this request was in flight wins.
+    if (this.session && this.session.sessionId !== sessionId) {
+      return;
+    }
+    this.session = {
+      sessionId,
+      userId: response.userId,
+      deviceId: response.deviceId,
+      expiresAt: response.expiresAt,
+      sessionPrivateKey: privateKey,
+      sessionPublicKey: publicKey,
+    };
+    this.notifySessionChange();
   }
 
-  /** Ends the local session after the server has revoked it. */
-  private async endSession(): Promise<void> {
-    this.session = null;
-    await this.sessionKeys.clear();
-    this.notifySessionChange();
+  private inMemorySession(): StoredSession | null {
+    if (!this.session) return null;
+    return {
+      sessionId: this.session.sessionId,
+      privateKey: this.session.sessionPrivateKey,
+      publicKey: this.session.sessionPublicKey,
+    };
+  }
+
+  /**
+   * Ends `sessionId` locally after the server revoked or rejected it. Leaves a
+   * newer session alone when one replaced it in the meantime.
+   */
+  private async endSession(sessionId: string): Promise<void> {
+    await this.sessionKeys.clear(sessionId);
+    if (this.session?.sessionId === sessionId) {
+      this.session = null;
+      this.notifySessionChange();
+    }
   }
 
   private ensureInitialized(): void {
@@ -329,8 +300,11 @@ export class Ignoti {
       sessionPrivateKey: sessionKeyPair.privateKey,
       sessionPublicKey: sessionKeyPair.publicKey,
     };
-    await this.sessionKeys.save(sessionKeyPair);
-    this.restoreFailures = 0;
+    await this.sessionKeys.save({
+      sessionId: sessionResponse.sessionId,
+      privateKey: sessionKeyPair.privateKey,
+      publicKey: sessionKeyPair.publicKey,
+    });
     this.notifySessionChange();
 
     return {
@@ -429,9 +403,7 @@ export class Ignoti {
       throw new IgnotiError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
     }
     const htu = this.resolveHtu(url);
-    if (this.isSessionExpired()) {
-      await this.restoreOnce();
-    }
+    this.clearIfExpired();
     const { sessionId } = this.requireActiveSession();
     const iat = Math.floor(Date.now() / 1000);
     const jti = crypto.randomUUID();
@@ -462,7 +434,7 @@ export class Ignoti {
     // throws, the session stays intact (the user is still logged in) and the
     // error propagates so the caller can surface it and retry.
     await this.apiClient.sessions.revokeSession(sessionId, sessionId, iat, signature, jti);
-    await this.endSession();
+    await this.endSession(sessionId);
   }
 
   async getDevices(): Promise<DeviceInfo[]> {
@@ -507,7 +479,7 @@ export class Ignoti {
     // Revoking a device also revokes its sessions server-side; if it backed the
     // current session, that session is now dead, so clear local state.
     if (this.session?.deviceId === deviceId) {
-      await this.endSession();
+      await this.endSession(this.session.sessionId);
     }
   }
 
@@ -551,7 +523,7 @@ export class Ignoti {
     const signature = await this.signWithSessionKey({ htm: 'DELETE', htu, iat, jti, sessionId });
     await this.apiClient.sessions.revokeSession(targetSessionId, sessionId, iat, signature, jti);
     if (targetSessionId === sessionId) {
-      await this.endSession();
+      await this.endSession(sessionId);
     }
   }
 
@@ -577,7 +549,7 @@ export class Ignoti {
       sessionId,
     });
     await this.apiClient.sessions.revokeAllSessions(sessionId, iat, signature, jti);
-    await this.endSession();
+    await this.endSession(sessionId);
   }
 
   /**

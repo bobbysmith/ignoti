@@ -23,12 +23,6 @@ export const RATE_LIMITS = {
   // biometric retries without giving an attacker meaningful credential-stuffing
   // bandwidth.
   LOGIN: { max: 20, timeWindow: '15 minutes' },
-  // Per IP. Do not key on the cookie's sessionId: session ids are not secret,
-  // so attacker-chosen ids would mint unlimited fresh buckets, and garbage
-  // requests against a known id would exhaust the victim's bucket and block
-  // their restores. Legitimate use is one restore per page load; the budget
-  // leaves headroom for heavy reloading behind a shared IP.
-  SESSION_RESTORE: { max: 30, timeWindow: '15 minutes' },
 } as const;
 
 export const ERROR_MESSAGES: Record<ServerErrorCode, string> = {
@@ -78,7 +72,6 @@ export const ROUTES = {
     REGISTER: '/register',
     REGISTER_DEVICE: '/register/device',
     SESSION: '/session',
-    SESSION_RESTORE: '/session/restore',
   },
   DEVICES: {
     LIST: '/',
@@ -86,6 +79,7 @@ export const ROUTES = {
   },
   SESSIONS: {
     LIST: '/',
+    CURRENT: '/current',
     REVOKE: '/:id',
     VERIFY: '/verify',
   },
@@ -100,5 +94,3 @@ export const AUTH_HEADERS = {
 } as const;
 
 export const SESSION_SIG_TOLERANCE_SECONDS = 60;
-
-export const SESSION_COOKIE_NAME = 'ignoti_session';

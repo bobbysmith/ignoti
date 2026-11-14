@@ -47,9 +47,7 @@ The server starts on port `8787`. Database migrations run automatically on first
 
 > **WebAuthn requires a secure context.** Your frontend must be served over HTTPS (the sole
 > exception is `localhost` during development). Over plain HTTP on any other host the browser
-> refuses to create or use passkeys. For the same reason the session cookie is `Secure` by
-> default; if you are developing over plain `http://localhost`, set `COOKIE_SECURE=false` so the
-> browser will send the cookie, and never do this in a deployed environment.
+> refuses to create or use passkeys.
 
 > For a full list of configuration options see the [environment variable reference](https://github.com/bobbysmith/ignoti#self-hosting).
 
@@ -77,8 +75,9 @@ export const ignoti = new Ignoti({
 ignoti.init();
 ```
 
-`init()` is synchronous. Nothing is written to localStorage. The only thing the SDK stores is the session keypair,
-kept in IndexedDB as a non-extractable key that scripts can use but cannot read.
+`init()` is synchronous. Nothing is written to localStorage and no cookies are used. The only thing the SDK stores is
+the session ID and its keypair, kept in IndexedDB. The private key is non-extractable: scripts can use it but cannot
+read it.
 
 ---
 
@@ -110,18 +109,17 @@ establishes a session.
 const { sessionId, expiresAt } = await ignoti.login();
 ```
 
-Call `restoreSession()` on page load to resume the session from the httpOnly cookie and the stored session key, no
+Call `restoreSession()` on page load to resume the session from the session ID and key stored in IndexedDB, no
 passkey prompt needed. If the session has expired or been revoked, `restoreSession()` throws and `getSession()` returns `null`.
 
 ---
 
 ## 6. Handle returning users
 
-On page load, call `restoreSession()` before rendering any authenticated UI. It proves possession of the session key
-to the server, which validates the session cookie and resumes the session, no passkey prompt needed. A session keeps
-the same key for its whole life, so a restore from a browser that does not hold that key is rejected. If the stored
-key is gone (site data cleared, or a browser that blocks IndexedDB), `restoreSession()` throws and the user logs in
-again.
+On page load, call `restoreSession()` before rendering any authenticated UI. It loads the stored session ID and key
+and makes one signed request to the server to confirm the session is still live, no passkey prompt needed. A session
+keeps the same key for its whole life, and the server only accepts signatures from that key. If the stored key is
+gone (site data cleared, or a browser that blocks IndexedDB), `restoreSession()` throws and the user logs in again.
 
 ```ts
 ignoti.init();
@@ -129,7 +127,7 @@ ignoti.init();
 try {
   await ignoti.restoreSession();
 } catch {
-  // no active session cookie, or session expired/revoked
+  // no stored session, or session expired/revoked
 }
 
 const session = ignoti.getSession();
@@ -141,7 +139,9 @@ if (session) {
 }
 ```
 
-Concurrent `restoreSession()` calls within a page are single-flighted by the SDK: they share one attempt and one keypair, so a React StrictMode double-invoke cannot race two bindings against each other. The `useRef` guard below is therefore optional — it just avoids issuing a second, redundant call. (Separate tabs are separate SDK instances and do not share this latch; two tabs restoring the same session at the same instant can still trip cookie-rotation reuse detection and force a re-login, which fails safe.)
+Concurrent `restoreSession()` calls within a page are single-flighted by the SDK: they share one request, so a React
+StrictMode double-invoke makes only one call. The `useRef` guard below is therefore optional, it just avoids a second,
+redundant call. Separate tabs restore independently and do not interfere with each other.
 
 ```tsx
 const restored = useRef(false);
@@ -157,20 +157,20 @@ useEffect(() => {
 - The user has never logged in on this device
 - The session has expired
 - The user logged out
-- The session cookie was cleared (browser storage wiped, incognito tab closed, device reset)
+- The browser's site data was cleared (storage wiped, incognito tab closed, device reset)
 
-The last case is worth handling explicitly. The session cookie is `httpOnly` and stored by the browser. If the user
-clears site data, switches browsers, or wipes the device, the cookie is gone and `restoreSession()` will throw
-`NO_KEYS`. The user is not logged out from the server's perspective until that session expires or is revoked, but
-from the user's perspective they need to authenticate again. Show your login UI and let them tap their passkey. No
-mnemonic needed unless they've lost the device entirely.
+The last case is worth handling explicitly. The session key lives in the browser's IndexedDB. If the user clears site
+data, switches browsers, or wipes the device, the key is gone and `restoreSession()` will throw `NO_KEYS`. The user is
+not logged out from the server's perspective until that session expires or is revoked, but from the user's perspective
+they need to authenticate again. Show your login UI and let them tap their passkey. No mnemonic needed unless they've
+lost the device entirely.
 
 ```ts
 try {
   await ignoti.restoreSession();
 } catch (err) {
   if (err instanceof IgnotiError && err.code === ErrorCodes.NO_KEYS) {
-    // session cookie missing or invalid, prompt for passkey
+    // no stored session, or the server rejected it: prompt for passkey
     renderLoginScreen();
     return;
   }
@@ -317,13 +317,12 @@ try {
   await ignoti.logout();
   renderLoginScreen();
 } catch (err) {
-  // logout did not complete — the user is still logged in
+  // logout did not complete, the user is still logged in
   showLogoutFailed(); // your UI: surface it, let them retry
 }
 ```
 
-The session is revoked server-side (which clears the httpOnly cookie), and only then is the session key deleted and
-`onSessionChange(null)` fired. If the server call fails, the error is thrown and the session is left intact — the
+The session is revoked server-side, and only then is the session key deleted and `onSessionChange(null)` fired. If the server call fails, the error is thrown and the session is left intact and the
 user stays logged in. Ignoti does not hide the failure or clear state optimistically; handle the error and retry if
 you want. Only treat the user as logged out after `logout()` resolves.
 

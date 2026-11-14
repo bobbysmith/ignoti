@@ -119,7 +119,7 @@ async function registerAndLogin(app: FastifyInstance, credId = CRED_ID) {
     userId: string;
     expiresAt: number;
   }>();
-  const sessionCookie = sessionRes.headers['set-cookie'] as string;
+  expect(sessionRes.headers['set-cookie']).toBeUndefined();
 
   return {
     userId,
@@ -127,32 +127,14 @@ async function registerAndLogin(app: FastifyInstance, credId = CRED_ID) {
     sessionId,
     returnedUserId,
     sessionPrivate,
-    sessionKeys: { privateKey: sessionPrivate, publicKey: sessionPublic },
-    sessionCookie,
     rootPrivate,
   };
 }
 
-type SessionKeys = { privateKey: CryptoKey; publicKey: CryptoKey };
-
-// Posts /session/restore with a fresh session-binding JWS signed by `keys`.
-async function restoreWithCookie(app: FastifyInstance, cookie: string, keys: SessionKeys) {
-  const sessionBinding = await signSessionBindingJWS(
-    crypto.randomUUID(),
-    keys.privateKey,
-    keys.publicKey
-  );
-  return app.inject({
-    method: 'POST',
-    url: '/api/auth/session/restore',
-    headers: { cookie },
-    payload: { sessionBinding },
-  });
-}
-
-function setCookieHeader(res: Awaited<ReturnType<FastifyInstance['inject']>>): string {
-  const raw = res.headers['set-cookie'];
-  return Array.isArray(raw) ? (raw[0] as string) : (raw as string);
+async function getCurrentSession(app: FastifyInstance, sessionId: string, key: CryptoKey) {
+  const url = '/api/sessions/current';
+  const headers = await buildSessionHeaders('GET', url, sessionId, key);
+  return app.inject({ method: 'GET', url, headers });
 }
 
 describe('Integration: auth happy paths', () => {
@@ -230,120 +212,37 @@ describe('Integration: auth happy paths', () => {
     });
   });
 
-  describe('session restore', () => {
-    it('restores a session with its own key and keeps that key valid', async () => {
-      const { sessionCookie, userId, sessionId, sessionKeys } = await registerAndLogin(app);
+  describe('current session', () => {
+    it('returns the session to the key it was created with', async () => {
+      const { userId, deviceId, sessionId, sessionPrivate } = await registerAndLogin(app);
 
-      const res = await restoreWithCookie(app, sessionCookie, sessionKeys);
+      const res = await getCurrentSession(app, sessionId, sessionPrivate);
 
       expect(res.statusCode).toBe(200);
-      expect(res.json()).toMatchObject({ userId, sessionId });
-      expect(setCookieHeader(res)).not.toBe(sessionCookie);
-
-      const headers = await buildSessionHeaders(
-        'GET',
-        '/api/sessions',
-        sessionId,
-        sessionKeys.privateKey
-      );
-      const signed = await app.inject({ method: 'GET', url: '/api/sessions', headers });
-      expect(signed.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ sessionId, userId, deviceId });
     });
 
-    it('rejects a restore signed by another key and revokes the session', async () => {
-      const { sessionCookie, sessionId, sessionKeys } = await registerAndLogin(app);
+    it('rejects another key and leaves the session live', async () => {
+      const { sessionId, sessionPrivate } = await registerAndLogin(app);
       const attackerKeys = await generateSessionKeypair();
 
-      const attack = await restoreWithCookie(app, sessionCookie, attackerKeys);
+      const attack = await getCurrentSession(app, sessionId, attackerKeys.privateKey);
       expect(attack.statusCode).toBe(401);
-      expect(setCookieHeader(attack)).toMatch(/^ignoti_session=;/);
 
-      // The attacker's key was never bound to the session.
-      const forged = await buildSessionHeaders(
-        'GET',
-        '/api/sessions',
-        sessionId,
-        attackerKeys.privateKey
-      );
-      const forgedRes = await app.inject({ method: 'GET', url: '/api/sessions', headers: forged });
-      expect(forgedRes.statusCode).toBe(401);
-
-      const owner = await restoreWithCookie(app, sessionCookie, sessionKeys);
-      expect(owner.statusCode).toBe(401);
-      const [row] = await sql`select revoked_at from sessions where id = ${sessionId}`;
-      expect(row.revoked_at).not.toBeNull();
+      const owner = await getCurrentSession(app, sessionId, sessionPrivate);
+      expect(owner.statusCode).toBe(200);
     });
 
-    it('returns 401 when no session cookie is present', async () => {
-      const keys = await generateSessionKeypair();
-      const sessionBinding = await signSessionBindingJWS(
-        crypto.randomUUID(),
-        keys.privateKey,
-        keys.publicKey
-      );
-
-      const res = await app.inject({
-        method: 'POST',
-        url: '/api/auth/session/restore',
-        payload: { sessionBinding },
-      });
-
-      expect(res.statusCode).toBe(401);
-    });
-
-    it('returns 401 when the session has been revoked', async () => {
-      const { sessionCookie, sessionId, sessionPrivate, sessionKeys } = await registerAndLogin(app);
+    it('returns session_revoked after the session is revoked', async () => {
+      const { sessionId, sessionPrivate } = await registerAndLogin(app);
 
       const url = `/api/sessions/${sessionId}`;
       const revokeHeaders = await buildSessionHeaders('DELETE', url, sessionId, sessionPrivate);
       await app.inject({ method: 'DELETE', url, headers: revokeHeaders });
 
-      const res = await restoreWithCookie(app, sessionCookie, sessionKeys);
+      const res = await getCurrentSession(app, sessionId, sessionPrivate);
       expect(res.statusCode).toBe(401);
-    });
-
-    it('revokes the session when a superseded (already-rotated) secret is replayed', async () => {
-      const { sessionCookie, sessionKeys } = await registerAndLogin(app);
-
-      const first = await restoreWithCookie(app, sessionCookie, sessionKeys);
-      expect(first.statusCode).toBe(200);
-      const rotatedCookie = setCookieHeader(first);
-
-      // Replaying the original (now-superseded) cookie is reuse: revoke.
-      const replay = await restoreWithCookie(app, sessionCookie, sessionKeys);
-      expect(replay.statusCode).toBe(401);
-
-      // The rotated secret no longer restores, confirming the session was revoked.
-      const afterReuse = await restoreWithCookie(app, rotatedCookie, sessionKeys);
-      expect(afterReuse.statusCode).toBe(401);
-    });
-
-    it('revokes when the original cookie is replayed two rotations later', async () => {
-      const { sessionCookie: original, sessionKeys } = await registerAndLogin(app);
-
-      const first = await restoreWithCookie(app, original, sessionKeys);
-      expect(first.statusCode).toBe(200);
-      const second = await restoreWithCookie(app, setCookieHeader(first), sessionKeys);
-      expect(second.statusCode).toBe(200);
-      const currentCookie = setCookieHeader(second);
-
-      const replay = await restoreWithCookie(app, original, sessionKeys);
-      expect(replay.statusCode).toBe(401);
-
-      const afterReuse = await restoreWithCookie(app, currentCookie, sessionKeys);
-      expect(afterReuse.statusCode).toBe(401);
-    });
-
-    it('does NOT revoke on a garbage secret for a known session id (revocation DoS guard)', async () => {
-      const { sessionCookie, sessionId, sessionKeys } = await registerAndLogin(app);
-
-      const garbageCookie = `ignoti_session=${sessionId}.not-the-real-family-0000.not-the-real-secret-0000`;
-      const attack = await restoreWithCookie(app, garbageCookie, await generateSessionKeypair());
-      expect(attack.statusCode).toBe(401);
-
-      // The live session survives the garbage attempt: the real cookie still restores.
-      const legit = await restoreWithCookie(app, sessionCookie, sessionKeys);
-      expect(legit.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ error: 'session_revoked' });
     });
   });
 
@@ -636,11 +535,11 @@ describe('Integration: auth happy paths', () => {
       expect(res.json()).toMatchObject({ error: 'session_revoked' });
     });
 
-    it('rejects session restore', async () => {
-      const { deviceId, sessionCookie, sessionKeys } = await registerAndLogin(app);
+    it('rejects the current-session check', async () => {
+      const { deviceId, sessionId, sessionPrivate } = await registerAndLogin(app);
       await revokeDeviceOnly(deviceId);
 
-      const res = await restoreWithCookie(app, sessionCookie, sessionKeys);
+      const res = await getCurrentSession(app, sessionId, sessionPrivate);
       expect(res.statusCode).toBe(401);
     });
   });

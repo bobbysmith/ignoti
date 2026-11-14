@@ -41,7 +41,6 @@ services:
       SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-86400}
       GC_INTERVAL_SECONDS: ${GC_INTERVAL_SECONDS:-3600}
       TRUST_PROXY: ${TRUST_PROXY:-false}
-      COOKIE_SECURE: ${COOKIE_SECURE:-true}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     depends_on:
       db:

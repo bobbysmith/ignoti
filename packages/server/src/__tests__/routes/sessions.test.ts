@@ -1,4 +1,3 @@
-import cookie from '@fastify/cookie';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -34,7 +33,12 @@ vi.mock('../../plugins/session-auth.js', () => ({
     app.decorateRequest('sessionContext', null);
   },
   requireSession: vi.fn(async (req: FastifyRequest) => {
-    req.sessionContext = { sessionId: SESSION_ID, userId: USER_ID, deviceId: DEVICE_ID };
+    req.sessionContext = {
+      sessionId: SESSION_ID,
+      userId: USER_ID,
+      deviceId: DEVICE_ID,
+      expiresAt: SESSION_EXPIRES_AT,
+    };
   }),
   verifySessionAuth: vi.fn(),
 }));
@@ -43,6 +47,7 @@ const SESSION_ID = '550e8400-e29b-41d4-a716-446655440001';
 const OTHER_SESSION_ID = '550e8400-e29b-41d4-a716-446655440002';
 const USER_ID = 'user-uuid-1234';
 const DEVICE_ID = '550e8400-e29b-41d4-a716-446655440000';
+const SESSION_EXPIRES_AT = new Date('2024-01-08T00:00:00Z');
 
 function makeSessionRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -60,7 +65,6 @@ let app: FastifyInstance;
 describe('sessions', () => {
   beforeAll(async () => {
     app = Fastify({ logger: false });
-    await app.register(cookie);
     registerSessionAuthPlugin(app);
     await app.register(registerSessionRoutes, { prefix: '/api/sessions' });
     await app.ready();
@@ -72,7 +76,12 @@ describe('sessions', () => {
 
   beforeEach(() => {
     vi.mocked(requireSession).mockImplementation(async (req: FastifyRequest) => {
-      req.sessionContext = { sessionId: SESSION_ID, userId: USER_ID, deviceId: DEVICE_ID };
+      req.sessionContext = {
+        sessionId: SESSION_ID,
+        userId: USER_ID,
+        deviceId: DEVICE_ID,
+        expiresAt: SESSION_EXPIRES_AT,
+      };
     });
     vi.mocked(getSessionsForUser).mockReset();
     vi.mocked(revokeSessionForUser).mockReset();
@@ -202,8 +211,12 @@ describe('sessions', () => {
       beforeEach(() => {
         vi.mocked(verifySessionAuth).mockResolvedValue({
           ok: true,
-          context: { sessionId: SESSION_ID, userId: USER_ID, deviceId: DEVICE_ID },
-          expiresAt: EXPIRES_AT,
+          context: {
+            sessionId: SESSION_ID,
+            userId: USER_ID,
+            deviceId: DEVICE_ID,
+            expiresAt: EXPIRES_AT,
+          },
         });
       });
 
@@ -236,6 +249,30 @@ describe('sessions', () => {
           },
           expect.anything()
         );
+      });
+    });
+  });
+
+  describe('GET /api/sessions/current', () => {
+    it('returns 401 when requireSession rejects', async () => {
+      vi.mocked(requireSession).mockImplementationOnce(
+        async (_req: FastifyRequest, reply: FastifyReply) => {
+          reply.code(401).send({ error: ERROR_CODES.SESSION_REVOKED });
+        }
+      );
+      const res = await app.inject({ method: 'GET', url: '/api/sessions/current' });
+      expect(res.statusCode).toBe(401);
+      expect(res.json()).toEqual({ error: ERROR_CODES.SESSION_REVOKED });
+    });
+
+    it('returns the signing session', async () => {
+      const res = await app.inject({ method: 'GET', url: '/api/sessions/current' });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({
+        sessionId: SESSION_ID,
+        userId: USER_ID,
+        deviceId: DEVICE_ID,
+        expiresAt: SESSION_EXPIRES_AT.getTime(),
       });
     });
   });
@@ -347,20 +384,6 @@ describe('sessions', () => {
         expect(res.statusCode).toBe(200);
         expect(revokeSessionForUser).toHaveBeenCalledWith(SESSION_ID, USER_ID);
       });
-
-      it('clears the session cookie when revoking the current session', async () => {
-        vi.mocked(revokeSessionForUser).mockResolvedValue(true);
-        const res = await deleteSession(SESSION_ID);
-        const raw = res.headers['set-cookie'];
-        const cookieStr = Array.isArray(raw) ? raw[0] : (raw as string);
-        expect(cookieStr).toMatch(/ignoti_session=(?:;|$| )/);
-      });
-
-      it('does not clear the session cookie when revoking a different session', async () => {
-        vi.mocked(revokeSessionForUser).mockResolvedValue(true);
-        const res = await deleteSession(OTHER_SESSION_ID);
-        expect(res.headers['set-cookie']).toBeUndefined();
-      });
     });
   });
 
@@ -387,14 +410,6 @@ describe('sessions', () => {
       vi.mocked(revokeAllSessionsForUser).mockResolvedValue(1);
       await deleteAllSessions();
       expect(revokeAllSessionsForUser).toHaveBeenCalledWith(USER_ID);
-    });
-
-    it('clears the session cookie', async () => {
-      vi.mocked(revokeAllSessionsForUser).mockResolvedValue(1);
-      const res = await deleteAllSessions();
-      const raw = res.headers['set-cookie'];
-      const cookieStr = Array.isArray(raw) ? raw[0] : (raw as string);
-      expect(cookieStr).toMatch(/ignoti_session=(?:;|$| )/);
     });
   });
 });

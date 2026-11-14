@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSessionKeyStore } from '@/core/session-key-store.ts';
+import { createSessionKeyStore, type StoredSession } from '@/core/session-key-store.ts';
 
 const SCOPE = 'https://auth.example.com';
 
@@ -21,6 +21,7 @@ function installFakeIndexedDB() {
 
   function request<T>(tx: Record<string, unknown>, kind: Failure, produce: () => T) {
     const req: Record<string, unknown> = {};
+    tx.pending = ((tx.pending as number | undefined) ?? 0) + 1;
     queueMicrotask(() => {
       if (state.failures.has(kind)) {
         tx.error = new Error(`${kind} failed`);
@@ -33,7 +34,11 @@ function installFakeIndexedDB() {
         return;
       }
       req.result = produce();
-      (tx.oncomplete as (() => void) | undefined)?.();
+      (req.onsuccess as (() => void) | undefined)?.();
+      tx.pending = (tx.pending as number) - 1;
+      if (tx.pending === 0) {
+        (tx.oncomplete as (() => void) | undefined)?.();
+      }
     });
     return req;
   }
@@ -94,6 +99,11 @@ async function makeKeyPair(extractable = false): Promise<CryptoKeyPair> {
   ])) as CryptoKeyPair;
 }
 
+async function makeSession(sessionId = 'session-1', extractable = false): Promise<StoredSession> {
+  const { privateKey, publicKey } = await makeKeyPair(extractable);
+  return { sessionId, privateKey, publicKey };
+}
+
 describe('session key store', () => {
   let idb: ReturnType<typeof installFakeIndexedDB>;
 
@@ -117,56 +127,67 @@ describe('session key store', () => {
     expect(idb.opens).toBe(2);
   });
 
-  it('returns the same keypair it saved', async () => {
+  it('returns the same session it saved', async () => {
     const store = createSessionKeyStore(SCOPE);
-    const keyPair = await makeKeyPair();
-    await expect(store.save(keyPair)).resolves.toBe(true);
+    const session = await makeSession();
+    await expect(store.save(session)).resolves.toBe(true);
     const loaded = await store.load();
-    expect(loaded?.privateKey).toBe(keyPair.privateKey);
-    expect(loaded?.publicKey).toBe(keyPair.publicKey);
+    expect(loaded?.sessionId).toBe(session.sessionId);
+    expect(loaded?.privateKey).toBe(session.privateKey);
+    expect(loaded?.publicKey).toBe(session.publicKey);
   });
 
-  it('replaces the previous keypair on save', async () => {
+  it('replaces the previous session on save', async () => {
     const store = createSessionKeyStore(SCOPE);
-    await store.save(await makeKeyPair());
-    const second = await makeKeyPair();
+    await store.save(await makeSession('session-1'));
+    const second = await makeSession('session-2');
     await store.save(second);
-    expect((await store.load())?.privateKey).toBe(second.privateKey);
+    const loaded = await store.load();
+    expect(loaded?.sessionId).toBe('session-2');
+    expect(loaded?.privateKey).toBe(second.privateKey);
     expect(idb.records.size).toBe(1);
   });
 
-  it('keeps keypairs for different scopes apart', async () => {
+  it('keeps sessions for different scopes apart', async () => {
     const first = createSessionKeyStore(SCOPE);
     const second = createSessionKeyStore('https://other.example.com');
-    const firstPair = await makeKeyPair();
-    const secondPair = await makeKeyPair();
-    await first.save(firstPair);
-    await second.save(secondPair);
-    expect((await first.load())?.privateKey).toBe(firstPair.privateKey);
-    expect((await second.load())?.privateKey).toBe(secondPair.privateKey);
-    await first.clear();
+    const firstSession = await makeSession('session-1');
+    const secondSession = await makeSession('session-1');
+    await first.save(firstSession);
+    await second.save(secondSession);
+    expect((await first.load())?.privateKey).toBe(firstSession.privateKey);
+    expect((await second.load())?.privateKey).toBe(secondSession.privateKey);
+    await first.clear('session-1');
     await expect(first.load()).resolves.toBeNull();
-    expect((await second.load())?.privateKey).toBe(secondPair.privateKey);
+    expect((await second.load())?.privateKey).toBe(secondSession.privateKey);
   });
 
-  it('removes the keypair on clear', async () => {
+  it('removes the stored session when clear names it', async () => {
     const store = createSessionKeyStore(SCOPE);
-    await store.save(await makeKeyPair());
-    await store.clear();
+    await store.save(await makeSession('session-1'));
+    await store.clear('session-1');
     await expect(store.load()).resolves.toBeNull();
     expect(idb.records.size).toBe(0);
   });
 
+  it('keeps the stored session when clear names a different one', async () => {
+    const store = createSessionKeyStore(SCOPE);
+    const newer = await makeSession('session-2');
+    await store.save(newer);
+    await store.clear('session-1');
+    expect((await store.load())?.sessionId).toBe('session-2');
+  });
+
   it('closes the database after every operation', async () => {
     const store = createSessionKeyStore(SCOPE);
-    await store.save(await makeKeyPair());
+    await store.save(await makeSession());
     await store.load();
-    await store.clear();
+    await store.clear('session-1');
     expect(idb.closes).toBe(idb.opens);
   });
 
   it.each([
-    ['a non-object', 'not a keypair'],
+    ['a non-object', 'not a session'],
     ['an object without keys', {}],
     ['a keypair missing its public key', { privateKey: { type: 'private', extractable: false } }],
   ])('ignores a stored value that is %s', async (_label, value) => {
@@ -174,14 +195,33 @@ describe('session key store', () => {
     await expect(createSessionKeyStore(SCOPE).load()).resolves.toBeNull();
   });
 
-  it('ignores a stored keypair whose private key is extractable', async () => {
-    idb.records.set(SCOPE, await makeKeyPair(true));
+  it('ignores a keypair stored without a session id', async () => {
+    idb.records.set(SCOPE, await makeKeyPair());
     await expect(createSessionKeyStore(SCOPE).load()).resolves.toBeNull();
   });
 
-  it('ignores a stored keypair whose halves are swapped', async () => {
+  it.each([
+    ['empty', ''],
+    ['too long', 'x'.repeat(129)],
+    ['not a string', 42],
+  ])('ignores a stored session whose id is %s', async (_label, sessionId) => {
     const { privateKey, publicKey } = await makeKeyPair();
-    idb.records.set(SCOPE, { privateKey: publicKey, publicKey: privateKey });
+    idb.records.set(SCOPE, { sessionId, privateKey, publicKey });
+    await expect(createSessionKeyStore(SCOPE).load()).resolves.toBeNull();
+  });
+
+  it('ignores a stored session whose private key is extractable', async () => {
+    idb.records.set(SCOPE, await makeSession('session-1', true));
+    await expect(createSessionKeyStore(SCOPE).load()).resolves.toBeNull();
+  });
+
+  it('ignores a stored session whose keys are swapped', async () => {
+    const { privateKey, publicKey } = await makeKeyPair();
+    idb.records.set(SCOPE, {
+      sessionId: 'session-1',
+      privateKey: publicKey,
+      publicKey: privateKey,
+    });
     await expect(createSessionKeyStore(SCOPE).load()).resolves.toBeNull();
   });
 
@@ -191,36 +231,37 @@ describe('session key store', () => {
       'get',
       'abort',
     ])('load resolves null on a %s failure', async failure => {
-      idb.records.set(SCOPE, await makeKeyPair());
+      idb.records.set(SCOPE, await makeSession());
       idb.failures.add(failure);
       await expect(createSessionKeyStore(SCOPE).load()).resolves.toBeNull();
     });
 
-    it('save resolves false and leaves no stale keypair behind', async () => {
+    it('save resolves false and leaves no stale session behind', async () => {
       const store = createSessionKeyStore(SCOPE);
-      await store.save(await makeKeyPair());
+      await store.save(await makeSession('session-1'));
       idb.failures.add('put');
-      await expect(store.save(await makeKeyPair())).resolves.toBe(false);
+      await expect(store.save(await makeSession('session-2'))).resolves.toBe(false);
       idb.failures.clear();
       await expect(store.load()).resolves.toBeNull();
     });
 
     it('save resolves false when the database cannot be opened', async () => {
       idb.failures.add('open');
-      await expect(createSessionKeyStore(SCOPE).save(await makeKeyPair())).resolves.toBe(false);
+      await expect(createSessionKeyStore(SCOPE).save(await makeSession())).resolves.toBe(false);
     });
 
     it('clear never rejects', async () => {
+      idb.records.set(SCOPE, await makeSession('session-1'));
       idb.failures.add('delete');
-      await expect(createSessionKeyStore(SCOPE).clear()).resolves.toBeUndefined();
+      await expect(createSessionKeyStore(SCOPE).clear('session-1')).resolves.toBeUndefined();
     });
 
     it('every operation is safe when indexedDB does not exist', async () => {
       vi.unstubAllGlobals();
       const store = createSessionKeyStore(SCOPE);
       await expect(store.load()).resolves.toBeNull();
-      await expect(store.save(await makeKeyPair())).resolves.toBe(false);
-      await expect(store.clear()).resolves.toBeUndefined();
+      await expect(store.save(await makeSession())).resolves.toBe(false);
+      await expect(store.clear('session-1')).resolves.toBeUndefined();
     });
   });
 });

@@ -5,7 +5,6 @@ import {
   verifyRegistrationResponse,
 } from '@simplewebauthn/server';
 import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
 import { config } from '../config.js';
 import {
   ERROR_CODES,
@@ -25,23 +24,12 @@ import {
 } from '../db/queries/challenges.js';
 import { getDeviceByCredentialId, getDeviceById, insertDevice } from '../db/queries/devices.js';
 import { incrementSignCountWithChallenge } from '../db/queries/login.js';
-import {
-  insertSession,
-  revokeSessionOnRestoreReuse,
-  rotateSessionOnRestore,
-} from '../db/queries/sessions.js';
+import { insertSession } from '../db/queries/sessions.js';
 import { getUserById, getUserByRootPublicKey, upsertUser } from '../db/queries/users.js';
 import { buildRegistrationOptions, extractChallenge } from '../helpers/auth.js';
 import { sendError } from '../helpers/response.js';
 import { errSummary } from '../lib/logging.js';
-import {
-  buildSessionCookie,
-  generateRestoreToken,
-  hashRestoreToken,
-  parseSessionCookie,
-} from '../lib/restore-token.js';
 import { decodeJwt, verifyDeviceBindingJWS } from '../lib/root-jws.js';
-import { clearSessionCookie, readSessionCookie, setSessionCookie } from '../lib/session-cookie.js';
 import { verifySessionBindingJWS } from '../lib/session-jws.js';
 import {
   loginBody,
@@ -354,102 +342,16 @@ export async function registerAuthRoutes(app: FastifyInstance) {
       }
 
       const expiresAt = new Date(Date.now() + config.SESSION_TTL_SECONDS * 1000);
-      const { secret, hash } = generateRestoreToken();
-      const family = generateRestoreToken();
       const session = await insertSession({
         deviceId: challenge.device_id,
         sessionPublicKey: verified.sessionPublicKey,
-        restoreTokenHash: hash,
-        restoreFamilyHash: family.hash,
         expiresAt,
       });
-
-      setSessionCookie(reply, buildSessionCookie(session.id, family.secret, secret));
 
       return reply.send({
         sessionId: session.id,
         expiresAt: session.expires_at.getTime(),
         userId: device.user_id,
-      });
-    }
-  );
-
-  /**
-   * POST /api/auth/session/restore
-   * Cookie: __Host-ignoti_session=<sessionId>.<family>.<secret> (ignoti_session when COOKIE_SECURE=false)
-   * Body: { sessionBinding }  (compact JWS, EdDSA — same shape as /session)
-   * Returns: { sessionId, userId, deviceId, expiresAt }
-   *
-   * Resumes a session after a page reload. The JWS must be signed by the key
-   * the session was created with; the key never changes for the life of a
-   * session. The JWS `exp` (60 s) provides freshness; the cookie identifies the
-   * session and carries a rotating restore secret.
-   *
-   * Refresh-token rotation with reuse detection (RFC 9700): the cookie is
-   * `${sessionId}.${family}.${secret}`. A successful restore rotates to a fresh
-   * secret, invalidating the old cookie; the family secret is fixed for the life
-   * of the session. A cookie with the right family that fails to restore (an
-   * earlier secret, or a JWS signed by another key) is held by someone other
-   * than the session's owner, so the session is revoked.
-   */
-  app.post(
-    ROUTES.AUTH.SESSION_RESTORE,
-    { config: { rateLimit: RATE_LIMITS.SESSION_RESTORE } },
-    async (req, reply) => {
-      const cookie = readSessionCookie(req);
-      const parsedCookie = cookie ? parseSessionCookie(cookie) : null;
-      if (!parsedCookie || !z.string().uuid().safeParse(parsedCookie.sessionId).success) {
-        clearSessionCookie(reply);
-        return sendError(reply, 401, ERROR_CODES.SESSION_NOT_FOUND);
-      }
-      const { sessionId, family, secret } = parsedCookie;
-
-      const parsed = sessionBody.safeParse(req.body);
-      if (!parsed.success) {
-        return sendError(reply, 400, ERROR_CODES.INVALID_INPUT, parsed.error.flatten());
-      }
-      const { sessionBinding } = parsed.data;
-
-      let verified: Awaited<ReturnType<typeof verifySessionBindingJWS>>;
-      try {
-        verified = await verifySessionBindingJWS(sessionBinding);
-      } catch (err) {
-        req.log.warn({ reason: errSummary(err) }, 'session restore: binding verification failed');
-        return sendError(reply, 401, ERROR_CODES.INVALID_SESSION_BINDING);
-      }
-
-      const familyHash = hashRestoreToken(family);
-      const presentedHash = hashRestoreToken(secret);
-      const rotated = generateRestoreToken();
-      const session = await rotateSessionOnRestore(
-        sessionId,
-        familyHash,
-        presentedHash,
-        rotated.hash,
-        verified.sessionPublicKey
-      );
-
-      if (!session) {
-        // Revoke only when the family matches. Session ids are not secret, so
-        // revoking on any mismatch would be a remote DoS.
-        const revoked = await revokeSessionOnRestoreReuse(sessionId, familyHash);
-        if (revoked) {
-          req.log.warn(
-            { sessionId },
-            'session restore rejected for a live session; session revoked'
-          );
-        }
-        clearSessionCookie(reply);
-        return sendError(reply, 401, ERROR_CODES.SESSION_NOT_FOUND);
-      }
-
-      setSessionCookie(reply, buildSessionCookie(sessionId, family, rotated.secret));
-
-      return reply.send({
-        sessionId,
-        userId: session.user_id,
-        deviceId: session.device_id,
-        expiresAt: session.expires_at.getTime(),
       });
     }
   );

@@ -3,15 +3,7 @@ import { sql } from '../client.js';
 interface InsertSessionParams {
   deviceId: string;
   sessionPublicKey: string;
-  restoreTokenHash: string;
-  restoreFamilyHash: string;
   expiresAt: Date;
-}
-
-interface RotateRow {
-  user_id: string;
-  device_id: string;
-  expires_at: Date;
 }
 
 interface SessionAuthRow {
@@ -38,16 +30,8 @@ interface SessionRow {
 
 export async function insertSession(params: InsertSessionParams): Promise<SessionRow> {
   const [session] = await sql<SessionRow[]>`
-    insert into sessions (
-      device_id, session_public_key, restore_token_hash, restore_family_hash, expires_at
-    )
-    values (
-      ${params.deviceId},
-      ${params.sessionPublicKey},
-      ${params.restoreTokenHash},
-      ${params.restoreFamilyHash},
-      ${params.expiresAt}
-    )
+    insert into sessions (device_id, session_public_key, expires_at)
+    values (${params.deviceId}, ${params.sessionPublicKey}, ${params.expiresAt})
     returning id, expires_at
   `;
   if (!session) throw new Error('insertSession returned no row');
@@ -86,58 +70,6 @@ export async function getSessionsForUser(userId: string): Promise<SessionListRow
       and s.expires_at > now()
     order by s.created_at desc
   `;
-}
-
-/**
- * Restore with rotation: rotates the restore-token hash, but only when the
- * family hash, the presented secret hash, and the session public key all match
- * an active session. The public key is never changed. Returns undefined on any
- * mismatch (wrong/replayed secret, wrong family, wrong key, revoked, or expired).
- */
-export async function rotateSessionOnRestore(
-  sessionId: string,
-  familyHash: string,
-  presentedHash: string,
-  newHash: string,
-  sessionPublicKey: string
-): Promise<RotateRow | undefined> {
-  const [row] = await sql<RotateRow[]>`
-    update sessions s
-    set restore_token_hash = ${newHash}
-    from devices d
-    where s.id = ${sessionId}
-      and s.device_id = d.id
-      and s.restore_family_hash = ${familyHash}
-      and s.restore_token_hash = ${presentedHash}
-      and s.session_public_key = ${sessionPublicKey}
-      and d.revoked_at is null
-      and s.revoked_at is null
-      and s.expires_at > now()
-    returning d.user_id, s.device_id, s.expires_at
-  `;
-  return row;
-}
-
-/**
- * Revokes a session whose cookie failed to restore. Call only after
- * rotateSessionOnRestore has rejected the request: a matching family then means
- * an earlier cookie is being replayed, or the caller lacks the session key.
- * A wrong family must not revoke: session ids are not secret, so that would be
- * a remote DoS.
- */
-export async function revokeSessionOnRestoreReuse(
-  sessionId: string,
-  familyHash: string
-): Promise<boolean> {
-  const [row] = await sql<{ id: string }[]>`
-    update sessions set revoked_at = now()
-    where id = ${sessionId}
-      and revoked_at is null
-      and expires_at > now()
-      and restore_family_hash = ${familyHash}
-    returning id
-  `;
-  return row !== undefined;
 }
 
 export async function revokeSessionForUser(sessionId: string, userId: string): Promise<boolean> {

@@ -107,9 +107,9 @@ export function Landing() {
             replays, expired timestamps, and reused nonces.
           </li>
           <li>
-            <strong>HttpOnly session cookie.</strong> The session ID lives in an httpOnly, Secure,
-            SameSite=Strict cookie. JavaScript cannot read it. Combined with the non-extractable
-            session key, XSS gets neither half needed to forge a request.
+            <strong>No cookies.</strong> The session ID and its non-extractable key are kept in
+            IndexedDB and every request is authenticated by its signature, so there is no bearer
+            token to steal and no cookie for a cross-site request to ride on.
           </li>
           <li>
             <strong>Account enumeration protection.</strong> The recovery endpoint returns identical

@@ -99,7 +99,6 @@ export const API_ENDPOINTS = {
     REGISTER_DEVICE: '/api/auth/register/device',
     RECOVER: '/api/auth/recover',
     SESSION: '/api/auth/session',
-    SESSION_RESTORE: '/api/auth/session/restore',
   },
   DEVICES: {
     LIST: '/api/devices',
@@ -107,6 +106,7 @@ export const API_ENDPOINTS = {
   },
   SESSIONS: {
     LIST: '/api/sessions',
+    CURRENT: '/api/sessions/current',
     REVOKE: '/api/sessions',
   },
 } as const;
@@ -124,9 +124,6 @@ export const TIMEOUTS = {
 export const RETRY = {
   DEFAULT_ATTEMPTS: 3,
   EXPONENTIAL_BACKOFF_BASE: 2,
-  // Consecutive failed session-restore attempts before the SDK stops trying;
-  // a successful restore or login resets the count.
-  MAX_RESTORE_FAILURES: 3,
 } as const;
 
 // ============================================================================

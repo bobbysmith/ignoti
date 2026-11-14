@@ -14,6 +14,28 @@ const SIGNATURE = 'sig-abc';
 const JTI = 'nonce-uuid-abcd';
 
 describe('SessionsApiClient', () => {
+  describe('getCurrentSession', () => {
+    it('sends a signed GET to /api/sessions/current', async () => {
+      const { client, makeRequest } = makeClient();
+      const current = { sessionId: SESSION_ID, userId: 'u1', deviceId: 'd1', expiresAt: 1 };
+      makeRequest.mockResolvedValue(current);
+      await expect(client.getCurrentSession(SESSION_ID, IAT, SIGNATURE, JTI)).resolves.toEqual(
+        current
+      );
+      expect(makeRequest).toHaveBeenCalledWith('GET', '/api/sessions/current', undefined, {
+        Authorization: `Ignoti-Session ${SESSION_ID}`,
+        'X-Ignoti-Nonce': JTI,
+        'X-Ignoti-Timestamp': String(IAT),
+        'X-Ignoti-Signature': SIGNATURE,
+      });
+    });
+
+    it('throws when sessionId is empty', async () => {
+      const { client } = makeClient();
+      await expect(client.getCurrentSession('', IAT, SIGNATURE, JTI)).rejects.toThrow();
+    });
+  });
+
   describe('getSessions', () => {
     it('calls makeRequest with correct method and path', async () => {
       const { client, makeRequest } = makeClient();

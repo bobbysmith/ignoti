@@ -26,7 +26,6 @@ Here is the complete list of what ends up in the database.
 - A random UUID
 - The ID of the device it belongs to
 - The ephemeral session public key
-- The SHA-256 hash of the current rotating restore-cookie secret, and of the session's fixed restore-family secret (never the secrets themselves)
 - Created, expiry, last-used, and revoked timestamps
 
 **Operational tables (not per-user data):**
@@ -34,8 +33,8 @@ Here is the complete list of what ends up in the database.
 - `session_nonces` - per-request replay-prevention IDs (a UUID and an expiry), deleted once expired
 
 **In the user's browser:**
-- The httpOnly session cookie
-- The session keypair, in IndexedDB, as a non-extractable key (deleted on logout)
+- The session ID and keypair, in IndexedDB, with the private key non-extractable (deleted on logout)
+- No cookies
 
 That is the entire schema. No email. No phone number. No IP address. No user agent. No geolocation. No device fingerprint. No real-world identifier of any kind.
 

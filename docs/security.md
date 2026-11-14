@@ -56,29 +56,28 @@ Ignoti is self-hosted. Your auth is only as compromised as your own server.
 
 After login, sessions are bound to an ephemeral keypair generated in the browser. Every subsequent API request is 
 signed with the session private key, which is never sent to any server and never placed in localStorage. A stolen 
-session token alone is useless because the attacker does not have the key needed to produce valid request 
-signatures, and the cookie cannot be used to attach a different key to the session.
+session ID alone is useless because the attacker does not have the key needed to produce valid request signatures, 
+and no endpoint lets anyone attach a different key to an existing session.
 
-The session token itself is stored in an `httpOnly` cookie. JavaScript on your page cannot read it. Even a 
-successful XSS attack cannot steal the cookie directly.
+There is no bearer token at all. The session ID is not a secret; it only names the session. Proof comes from the 
+signature on each request, so there is nothing in a cookie or header that a thief could copy and replay.
 
 ## Tokens are never in localStorage
 
 Many auth systems store session tokens or JWTs in `localStorage`. Any script running on your page can read 
-`localStorage`, including third-party analytics, chat widgets, and injected ads. Ignoti stores the session token 
-in an `httpOnly` cookie that JavaScript cannot access. The session signing key is held as a non-extractable key in 
-IndexedDB: scripts can ask the browser to sign with it, but cannot read it.
+`localStorage`, including third-party analytics, chat widgets, and injected ads. Ignoti has no token to store. The 
+session signing key is held as a non-extractable key in IndexedDB: scripts can ask the browser to sign with it, but 
+cannot read it.
 
 ## CSRF is blocked by design
 
 Every authenticated request must include a live Ed25519 signature produced by the session private key, which is 
 only usable by pages on your origin. A malicious page on a different origin cannot reach that key and cannot produce 
-a valid signature. A forged request without a valid signature is rejected by the server regardless of whether the 
-session cookie was sent.
+a valid signature. A forged request without a valid signature is rejected by the server.
 
-In production, the session cookie is `SameSite=None; Secure`, which is required for cross-origin deployments where 
-your frontend and Ignoti server are on different domains. The SameSite attribute alone is not the CSRF protection 
-- the per-request signature is.
+Ignoti sets no cookies and the SDK sends requests with `credentials: 'omit'`, so the browser never attaches ambient 
+credentials for a cross-site request to ride on. This also means the Ignoti server can live on any domain: there is 
+no third-party cookie for a browser to block.
 
 ## Replay attacks are blocked
 
@@ -139,14 +138,14 @@ key for its whole life. If an attacker gets script execution on your page while 
 the key to make authenticated requests from that page. They cannot, however, export the raw key bytes, serialize 
 the key, or send it to another server.
 
-They also cannot swap in a key of their own. Restoring a session after a reload requires a signature from the key 
-the session was created with; a restore signed by any other key is rejected and the session is revoked. Starting a 
-new session requires a passkey prompt the user must approve. So the session cannot be moved off the device: the 
+They also cannot swap in a key of their own. A session's key is fixed when the session is created, and no endpoint 
+changes it. Resuming a session after a reload is just a signed request with that same key. Starting a new session 
+requires a passkey prompt the user must approve. So the session cannot be moved off the device: the 
 damage is bounded to what the script can do from the user's own browser while it is running there.
 
 The key is stored in the browser's IndexedDB so it survives a page reload. It is deleted on logout and when its 
-session is revoked. It stays non-extractable in storage, but like the session cookie it lives in the browser 
-profile on disk, so it is not protected from malware that controls the device itself.
+session is revoked. It stays non-extractable in storage, but it lives in the browser profile on disk, so it is not 
+protected from malware that controls the device itself.
 
 ## Biometric or PIN is always required
 
@@ -184,12 +183,11 @@ only usable for a short window. A signature from last week cannot be replayed to
 When a device is revoked, the server marks both the device and all its active sessions revoked in a single database 
 transaction (the rows are hard-deleted later by garbage collection, seven days on). There is no window between the 
 two operations where the device is revoked but its sessions are still live. An attacker cannot race to use an active 
-session after revocation has been issued. Every signed request and every session restore also checks the device 
-itself, so a session created while a revocation was in flight is rejected as well.
+session after revocation has been issued. Every signed request also checks the device itself, so a session created while a revocation was in flight is rejected as well.
 
 ## Sensitive endpoints are rate limited
 
-Registration, login, recovery, and session-restore endpoints are rate limited. An attacker cannot make unlimited 
+Registration, login, recovery, and session-creation endpoints are rate limited. An attacker cannot make unlimited 
 attempts to probe the system, enumerate accounts, or brute-force challenges.
 
 The one deliberate exception is `POST /api/sessions/verify`, the introspection endpoint your backend calls to 
@@ -200,9 +198,8 @@ constant time, and rejects every other caller before doing any work.
 ## What Ignoti cannot protect against
 
 **Malicious JavaScript on your own page.** If an attacker injects script into your site, they can use the session 
-key while their script is running in the user's browser and make API calls as that user. Ignoti's `httpOnly` cookie 
-prevents cookie theft and `extractable: false` prevents the key from being copied to another machine, but neither 
-stops an attacker who already has code execution on your origin from making calls from that page.
+key while their script is running in the user's browser and make API calls as that user. `extractable: false` 
+prevents the key from being copied to another machine, but it does not stop an attacker who already has code execution on your origin from making calls from that page.
 
 The defense is preventing XSS in the first place. At minimum:
 

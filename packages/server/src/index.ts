@@ -1,4 +1,3 @@
-import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import Fastify from 'fastify';
@@ -17,13 +16,6 @@ import { registerHealthRoutes } from './routes/health.js';
 import { registerSessionRoutes } from './routes/sessions.js';
 
 export async function buildServer() {
-  if (!config.COOKIE_SECURE) {
-    console.warn(
-      '\nCOOKIE_SECURE=false — session cookies will be sent over plain HTTP.\n' +
-        '   This is only safe for local development. Do not use in production.\n'
-    );
-  }
-
   const app = Fastify({
     logger: { level: config.LOG_LEVEL, serializers: { req: reqLogSerializer } },
     // How much of X-Forwarded-For to trust when deriving the client IP for rate
@@ -33,11 +25,8 @@ export async function buildServer() {
     trustProxy: config.TRUST_PROXY,
   });
 
-  await app.register(cookie);
-
   await app.register(cors, {
     origin: config.RP_ORIGIN,
-    credentials: true,
     methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
     allowedHeaders: [
       'Content-Type',

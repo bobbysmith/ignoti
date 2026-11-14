@@ -124,7 +124,8 @@ export interface ApiClientOptions {
   baseUrl: string;
   timeout?: number;
   retryAttempts?: number;
-  onUnauthorized?: (method: string, path: string) => Promise<Record<string, string>>;
+  /** Runs with the request's session id when a session-signed request gets a 401, before the error is thrown. */
+  onUnauthorized?: (sessionId: string) => Promise<void>;
 }
 
 export interface ApiResponse<T = Record<string, unknown>> {
@@ -228,7 +229,7 @@ export interface RecoverAccountResponse extends Record<string, unknown> {
   options: Record<string, unknown>;
 }
 
-export interface RestoreSessionResponse extends Record<string, unknown> {
+export interface CurrentSessionResponse extends Record<string, unknown> {
   sessionId: string;
   userId: string;
   deviceId: string;

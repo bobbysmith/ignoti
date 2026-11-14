@@ -19,7 +19,6 @@
     "db:migrate:ci": "tsx src/db/migrate.ts"
   },
   "dependencies": {
-    "@fastify/cookie": "^11.0.2",
     "@fastify/cors": "^10.0.1",
     "@fastify/rate-limit": "^10.1.1",
     "@ignoti/shared": "workspace:*",

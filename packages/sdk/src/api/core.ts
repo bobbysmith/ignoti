@@ -15,6 +15,7 @@ import {
   HTTP_STATUS_RANGES,
   RETRY,
   SECURITY,
+  SESSION_AUTH_SCHEME,
   TIMEOUTS,
 } from '@/constants';
 import type { ApiClientOptions } from '@/types';
@@ -53,17 +54,12 @@ export class CoreApiClient {
   private readonly baseUrl: string;
   private readonly timeout: number;
   private readonly retryAttempts: number;
-  private readonly onUnauthorized?: (
-    method: string,
-    path: string
-  ) => Promise<Record<string, string>>;
+  private readonly onUnauthorized?: (sessionId: string) => Promise<void>;
 
   /**
-   * A 401 means "stale session, restore and re-sign" only on routes that
-   * authenticate via session headers. Everywhere else (login, restore,
-   * register/device, root-JWS device revoke) a 401 is a terminal verification
-   * failure. Intercepting it would mask the real error with a pointless
-   * restore attempt and burn the restore-failure budget.
+   * A 401 means the session is dead only on routes that authenticate with
+   * session headers. Everywhere else (login, register/device, root-JWS device
+   * revoke) a 401 is a verification failure that leaves the session alone.
    */
   private static isSessionAuthedPath(path: string): boolean {
     return (
@@ -71,6 +67,12 @@ export class CoreApiClient {
       path === API_ENDPOINTS.SESSIONS.LIST ||
       path.startsWith(`${API_ENDPOINTS.SESSIONS.REVOKE}/`)
     );
+  }
+
+  private static sessionIdFromHeaders(headers: Record<string, string>): string | null {
+    const prefix = `${SESSION_AUTH_SCHEME} `;
+    const value = headers[HTTP_HEADERS.AUTHORIZATION.toLowerCase()];
+    return value?.startsWith(prefix) ? value.slice(prefix.length) : null;
   }
 
   constructor(options: ApiClientOptions) {
@@ -201,16 +203,6 @@ export class CoreApiClient {
     data?: Record<string, unknown> | string | number | boolean,
     headers: Record<string, string> = {}
   ): Promise<T> {
-    return this.executeRequest<T>(method, path, data, headers, true);
-  }
-
-  private async executeRequest<T>(
-    method: string,
-    path: string,
-    data: Record<string, unknown> | string | number | boolean | undefined,
-    headers: Record<string, string>,
-    allowUnauthorizedRetry: boolean
-  ): Promise<T> {
     this.validateHttpMethod(method);
     const validatedPath = this.validatePath(path);
     const validatedHeaders = this.validateHeaders(headers);
@@ -221,7 +213,7 @@ export class CoreApiClient {
     const requestOptions: RequestInit = {
       method,
       headers: requestHeaders,
-      credentials: 'include',
+      credentials: 'omit',
     };
 
     if (
@@ -258,16 +250,10 @@ export class CoreApiClient {
         return outcome.value;
       }
 
-      // 401 on a session-authed route: restore the session and re-sign, then
-      // retry once. Any other 401 is terminal.
       if (outcome.kind === 'unauthorized') {
-        if (
-          allowUnauthorizedRetry &&
-          this.onUnauthorized &&
-          CoreApiClient.isSessionAuthedPath(validatedPath)
-        ) {
-          const freshHeaders = await this.onUnauthorized(method, validatedPath);
-          return this.executeRequest<T>(method, path, data, freshHeaders, false);
+        const sessionId = CoreApiClient.sessionIdFromHeaders(validatedHeaders);
+        if (this.onUnauthorized && sessionId && CoreApiClient.isSessionAuthedPath(validatedPath)) {
+          await this.onUnauthorized(sessionId);
         }
         throw outcome.error;
       }
@@ -320,8 +306,8 @@ export class CoreApiClient {
       if (!response.ok) {
         const errorData = await this.parseErrorResponse(response);
 
-        // A skewed device clock fails the server's signature timestamp check;
-        // restoring the session re-signs with the same clock, so don't retry.
+        // A skewed device clock fails the server's signature timestamp check.
+        // The session itself is fine, so this is not reported as a 401.
         if (
           response.status === HTTP_STATUS.UNAUTHORIZED &&
           errorData.error === SERVER_ERROR_CODES.SESSION_TIMESTAMP_OUT_OF_RANGE
