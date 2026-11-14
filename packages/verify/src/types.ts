@@ -19,8 +19,8 @@ export interface IgnotiVerifierOptions {
 export interface VerifyInput {
   // HTTP method of the request your backend received.
   method: string;
-  // URL of the request your backend received, including any query string.
-  // Either absolute, or a path starting with `/` (resolved against `publicUrl`).
+  // Path and query string of the request your backend received, starting with
+  // `/`. It is resolved against `publicUrl`; a full URL throws a TypeError.
   url: string;
   // Headers of the request your backend received.
   headers: IncomingHeaders;

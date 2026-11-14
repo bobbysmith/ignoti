@@ -124,6 +124,11 @@ your infrastructure. Ignoti never has access to it.
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/bobbysmith/ignoti) [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template?template=https://github.com/bobbysmith/ignoti)
 
+`fly.toml` and `render.yaml` set `TRUST_PROXY=1` for you. `railway.toml` only holds build and deploy settings, so
+on Railway add `TRUST_PROXY=1` to the service variables yourself (Railway's edge adds one `X-Forwarded-For` hop).
+Without it, every client reaches the server from the proxy's address and shares one rate-limit bucket, so one
+caller can lock everyone out of login.
+
 **Environment variables:**
 
 | Variable                | Required | Default                 | Description                                                                                                                                                                                                                                                                   |

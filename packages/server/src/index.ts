@@ -9,6 +9,7 @@ import { sql } from './db/client.js';
 import { runGc } from './db/queries/gc.js';
 import { registerErrorHandler } from './helpers/response.js';
 import { errDetail, reqLogSerializer } from './lib/logging.js';
+import { rateLimitKey } from './lib/rate-limit-key.js';
 import { registerSessionAuthPlugin } from './plugins/session-auth.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerDeviceRoutes } from './routes/devices.js';
@@ -50,6 +51,7 @@ export async function buildServer() {
   await app.register(rateLimit, {
     max: RATE_LIMITS.DEFAULT.max,
     timeWindow: RATE_LIMITS.DEFAULT.timeWindow,
+    keyGenerator: req => rateLimitKey(req.ip),
     allowList: config.RATE_LIMIT_DISABLED ? () => true : undefined,
   });
 

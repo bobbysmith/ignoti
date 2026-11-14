@@ -12,7 +12,6 @@ import {
   RATE_LIMITS,
   ROUTES,
   SESSION_CHALLENGE_TTL_MS,
-  SESSION_COOKIE_NAME,
   WEBAUTHN_TIMEOUT_MS,
 } from '../constants.js';
 import {
@@ -42,7 +41,7 @@ import {
   parseSessionCookie,
 } from '../lib/restore-token.js';
 import { decodeJwt, verifyDeviceBindingJWS } from '../lib/root-jws.js';
-import { clearSessionCookie, setSessionCookie } from '../lib/session-cookie.js';
+import { clearSessionCookie, readSessionCookie, setSessionCookie } from '../lib/session-cookie.js';
 import { verifySessionBindingJWS } from '../lib/session-jws.js';
 import {
   loginBody,
@@ -377,7 +376,7 @@ export async function registerAuthRoutes(app: FastifyInstance) {
 
   /**
    * POST /api/auth/session/restore
-   * Cookie: ignoti_session=<sessionId>.<family>.<secret>
+   * Cookie: __Host-ignoti_session=<sessionId>.<family>.<secret> (ignoti_session when COOKIE_SECURE=false)
    * Body: { sessionBinding }  (compact JWS, EdDSA — same shape as /session)
    * Returns: { sessionId, userId, deviceId, expiresAt }
    *
@@ -397,7 +396,7 @@ export async function registerAuthRoutes(app: FastifyInstance) {
     ROUTES.AUTH.SESSION_RESTORE,
     { config: { rateLimit: RATE_LIMITS.SESSION_RESTORE } },
     async (req, reply) => {
-      const cookie = req.cookies[SESSION_COOKIE_NAME];
+      const cookie = readSessionCookie(req);
       const parsedCookie = cookie ? parseSessionCookie(cookie) : null;
       if (!parsedCookie || !z.string().uuid().safeParse(parsedCookie.sessionId).success) {
         clearSessionCookie(reply);

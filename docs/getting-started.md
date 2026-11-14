@@ -239,7 +239,7 @@ app.get('/feed', { preHandler: [verifier.fastifyPreHandler()] }, async req => {
 ```
 
 For other frameworks, call `verifier.verify({ method, url, headers })` directly, where `url` is the request
-path and query string (or the full URL) - it returns
+path and query string, starting with `/` (it throws a `TypeError` for a full URL) - it returns
 `{ valid: true, userId, deviceId, sessionId, expiresAt }` or `{ valid: false, error }`.
 
 Under the hood this is one POST to your Ignoti server's `POST /api/sessions/verify` endpoint

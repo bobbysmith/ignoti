@@ -41,7 +41,7 @@ app.get('/feed', { preHandler: [verifier.fastifyPreHandler()] }, async req => {
 ```ts
 const result = await verifier.verify({
   method: req.method,
-  url: req.originalUrl, // path and query string, or the full URL
+  url: req.originalUrl, // path and query string, starting with '/'
   headers: req.headers,
 });
 
@@ -67,7 +67,18 @@ The signature covers the method and the full request URL: host, path, and query 
 another backend, another path, or another query are rejected. The host comes from `publicUrl`, never from the
 `Host` header, which the sender controls. The request body is not covered by the signature.
 
-The middlewares reject a request whose target is a full URL instead of a path.
+`url` must be the path and query string, starting with `/`. `verify()` throws a `TypeError` for a full URL,
+because a full URL usually comes from the request line or the `Host` header, which the sender controls. The
+middlewares answer such a request with 401. With a Web-standard `Request`:
+
+```ts
+const { pathname, search } = new URL(request.url);
+await verifier.verify({
+  method: request.method,
+  url: pathname + search,
+  headers: Object.fromEntries(request.headers),
+});
+```
 
 Rules:
 
@@ -75,8 +86,8 @@ Rules:
   twice returns `session_nonce_used`.
 - **Never cache a `valid: true` result across requests.** Every request carries a fresh signature.
 
-`verify()` only throws (`IgnotiVerifyError`) when introspection itself fails - server unreachable, timeout,
-or a malformed response. An invalid session is a *successful* introspection and comes back as
+`verify()` throws `IgnotiVerifyError` when introspection itself fails - server unreachable, timeout, or a
+malformed response - and `TypeError` when `url` is not a path. An invalid session is a *successful* introspection and comes back as
 `{ valid: false, error }`.
 
 ## Options

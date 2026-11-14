@@ -148,15 +148,15 @@ describe('IgnotiVerifier', () => {
   });
 
   describe('verify', () => {
-    it('passes an absolute url through unchanged', async () => {
-      fetchMock.mockResolvedValue(jsonResponse(VALID_RESPONSE));
-      await makeVerifier().verify({
-        method: 'GET',
-        url: 'https://other.example.com/api/feed?x=1',
-        headers: makeHeaders(),
-      });
-      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-      expect(JSON.parse(init.body as string).url).toBe('https://other.example.com/api/feed?x=1');
+    it('throws a TypeError for an absolute url without calling the server', async () => {
+      await expect(
+        makeVerifier().verify({
+          method: 'GET',
+          url: 'https://other.example.com/api/feed?x=1',
+          headers: makeHeaders(),
+        })
+      ).rejects.toThrow(TypeError);
+      expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it('keeps a path that looks protocol-relative on the configured publicUrl', async () => {

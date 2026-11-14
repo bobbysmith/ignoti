@@ -85,10 +85,17 @@ export class IgnotiVerifier {
    * Verifies the session headers of a request your backend received.
    *
    * Returns `{ valid: true, userId, ... }` or `{ valid: false, error }`.
-   * Throws `IgnotiVerifyError` only when introspection itself fails
-   * (Ignoti server unreachable, timeout, or unexpected response).
+   * Throws `IgnotiVerifyError` when introspection itself fails (Ignoti server
+   * unreachable, timeout, or unexpected response), and `TypeError` when `url`
+   * is not a path starting with `/`.
    */
   async verify(input: VerifyInput): Promise<VerifyResult> {
+    if (!input.url.startsWith('/')) {
+      throw new TypeError(
+        'IgnotiVerifier.verify: url must be the path and query string, starting with "/"'
+      );
+    }
+
     const authorization = pluckHeader(input.headers, HEADER_KEYS.authorization);
     const nonce = pluckHeader(input.headers, HEADER_KEYS.nonce);
     const timestamp = pluckHeader(input.headers, HEADER_KEYS.timestamp);
@@ -112,8 +119,7 @@ export class IgnotiVerifier {
         },
         body: JSON.stringify({
           method: input.method,
-          // Paths resolve against publicUrl; the Host header is client-controlled.
-          url: input.url.startsWith('/') ? `${this.publicUrl}${input.url}` : input.url,
+          url: `${this.publicUrl}${input.url}`,
           authorization,
           nonce,
           timestamp,
@@ -146,9 +152,9 @@ export class IgnotiVerifier {
   }
 
   /**
-   * Verifies a request received by a framework. The request target must be a
-   * path: an absolute-form target (`GET https://other.example/x HTTP/1.1`) is
-   * client-controlled and would otherwise replace `publicUrl` as the signed origin.
+   * Verifies a request received by a framework. An absolute-form request
+   * target (`GET https://other.example/x HTTP/1.1`) is sent by the client, so
+   * it is an invalid request, not a programming error.
    */
   private verifyIncoming(
     method: string,

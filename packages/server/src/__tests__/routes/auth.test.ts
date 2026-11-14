@@ -7,7 +7,7 @@ import {
 } from '@simplewebauthn/server';
 import type { FastifyInstance } from 'fastify';
 import Fastify from 'fastify';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ERROR_CODES, VALIDATION } from '../../constants';
 import {
@@ -944,8 +944,10 @@ describe('auth', () => {
           const res = await postSession();
           const raw = res.headers['set-cookie'];
           const cookieStr = Array.isArray(raw) ? raw[0] : (raw as string);
+          expect(cookieStr).toMatch(/^__Host-ignoti_session=/);
           expect(cookieStr).toContain('SameSite=None');
           expect(cookieStr).toContain('Secure');
+          expect(cookieStr).not.toContain('Domain=');
         } finally {
           (config as Record<string, unknown>).COOKIE_SECURE = original;
         }
@@ -956,13 +958,14 @@ describe('auth', () => {
   describe('POST /api/auth/session/restore', () => {
     function postRestore(
       body: Record<string, unknown> = { sessionBinding: VALID_SESSION_BINDING },
-      sessionCookie?: string
+      sessionCookie?: string,
+      cookieName = 'ignoti_session'
     ) {
       return app.inject({
         method: 'POST',
         url: SESSION_RESTORE_URL,
         body,
-        cookies: sessionCookie !== undefined ? { ignoti_session: sessionCookie } : undefined,
+        cookies: sessionCookie !== undefined ? { [cookieName]: sessionCookie } : undefined,
       });
     }
 
@@ -1064,10 +1067,13 @@ describe('auth', () => {
         const original = (config as Record<string, unknown>).COOKIE_SECURE;
         (config as Record<string, unknown>).COOKIE_SECURE = true;
         try {
-          const res = await postRestore(undefined, VALID_SESSION_COOKIE);
+          const res = await postRestore(undefined, VALID_SESSION_COOKIE, '__Host-ignoti_session');
+          expect(rotateSessionOnRestore).toHaveBeenCalled();
           const raw = res.headers['set-cookie'];
-          const cookieStr = Array.isArray(raw) ? raw[0] : (raw as string);
-          expect(cookieStr).toMatch(/^ignoti_session=;/);
+          const cookies = Array.isArray(raw) ? raw : [raw as string];
+          expect(cookies.some(c => /^ignoti_session=;/.test(c))).toBe(true);
+          const cookieStr = cookies[0];
+          expect(cookieStr).toMatch(/^__Host-ignoti_session=;/);
           expect(cookieStr).toContain('SameSite=None');
           expect(cookieStr).toContain('Secure');
           expect(cookieStr).toContain('HttpOnly');
@@ -1119,6 +1125,56 @@ describe('auth', () => {
         const cookieStr = Array.isArray(raw) ? raw[0] : (raw as string);
         expect(cookieStr).toContain(`ignoti_session=${VALID_SESSION_ID}.${VALID_RESTORE_FAMILY}.`);
         expect(cookieStr).not.toContain(VALID_RESTORE_SECRET);
+      });
+
+      describe('with COOKIE_SECURE true', () => {
+        let original: unknown;
+        beforeEach(async () => {
+          const { config } = await import('../../config.js');
+          original = (config as Record<string, unknown>).COOKIE_SECURE;
+          (config as Record<string, unknown>).COOKIE_SECURE = true;
+        });
+        afterEach(async () => {
+          const { config } = await import('../../config.js');
+          (config as Record<string, unknown>).COOKIE_SECURE = original;
+        });
+
+        it('restores from the __Host- cookie', async () => {
+          const res = await postRestore(undefined, VALID_SESSION_COOKIE, '__Host-ignoti_session');
+          expect(res.statusCode).toBe(200);
+          const raw = res.headers['set-cookie'];
+          const cookies = Array.isArray(raw) ? raw : [raw as string];
+          expect(cookies).toHaveLength(1);
+          expect(cookies[0]).toContain(`__Host-ignoti_session=${VALID_SESSION_ID}.`);
+        });
+
+        it('migrates a session that still carries the bare cookie name', async () => {
+          const res = await postRestore(undefined, VALID_SESSION_COOKIE);
+          expect(res.statusCode).toBe(200);
+          const raw = res.headers['set-cookie'];
+          const cookies = Array.isArray(raw) ? raw : [raw as string];
+          expect(cookies[0]).toContain(`__Host-ignoti_session=${VALID_SESSION_ID}.`);
+          expect(cookies.some(c => /^ignoti_session=;/.test(c))).toBe(true);
+        });
+
+        it('prefers the __Host- cookie over a bare cookie set by another host', async () => {
+          await app.inject({
+            method: 'POST',
+            url: SESSION_RESTORE_URL,
+            body: { sessionBinding: VALID_SESSION_BINDING },
+            cookies: {
+              '__Host-ignoti_session': VALID_SESSION_COOKIE,
+              ignoti_session: `${VALID_SESSION_ID}.tossed-family.tossed-secret`,
+            },
+          });
+          expect(rotateSessionOnRestore).toHaveBeenCalledWith(
+            VALID_SESSION_ID,
+            hashRestoreToken(VALID_RESTORE_FAMILY),
+            hashRestoreToken(VALID_RESTORE_SECRET),
+            expect.any(String),
+            VALID_SESSION_PUBLIC_KEY
+          );
+        });
       });
 
       it('returns 200 with sessionId, userId, deviceId, and expiresAt', async () => {
