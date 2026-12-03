@@ -11,7 +11,7 @@ const SESSION_ID = 'session-uuid-1234';
 const IAT = 1700000000;
 const SIGNATURE = 'sig-abc';
 const JTI = 'nonce-uuid-abcd';
-const DEVICE_ID = 'device-uuid-5678';
+const DEVICE_ID = '00000000-0000-4000-8000-00000000000d';
 
 describe('DevicesApiClient', () => {
   describe('getDevices', () => {
@@ -74,6 +74,12 @@ describe('DevicesApiClient', () => {
       const { client } = makeClient();
       const long = 'a'.repeat(VALIDATION.MAX_SIGNATURE_LENGTH + 1);
       await expect(client.revokeDevice(DEVICE_ID, long)).rejects.toThrow('exceeds maximum length');
+    });
+
+    it.each(['x/..', `${DEVICE_ID} `])('throws when deviceId %j is not a UUID', async deviceId => {
+      const { client, makeRequest } = makeClient();
+      await expect(client.revokeDevice(deviceId, 'sig')).rejects.toThrow('deviceId must be a UUID');
+      expect(makeRequest).not.toHaveBeenCalled();
     });
   });
 });

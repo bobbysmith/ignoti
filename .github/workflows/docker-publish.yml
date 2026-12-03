@@ -3,19 +3,51 @@ name: Publish Docker image
 on:
   push:
     tags:
-      - 'v*'
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
 
 permissions:
   contents: read
 
 jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  on-main:
+    name: Tag is on main
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
   publish:
     name: Build and push to Docker Hub
+    needs: [ci, on-main]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+
+      # Pre-release tags (v1.2.0-rc.1) do not move :latest.
+      - name: Choose image tags
+        id: tags
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          {
+            echo 'list<<EOF'
+            echo "ignoti/server:${REF_NAME}"
+            case "$REF_NAME" in
+              *-*) ;;
+              *) echo 'ignoti/server:latest' ;;
+            esac
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
 
       - name: Log in to Docker Hub
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
@@ -28,6 +60,6 @@ jobs:
         with:
           context: .
           push: true
-          tags: |
-            ignoti/server:latest
-            ignoti/server:${{ github.ref_name }}
+          provenance: mode=max
+          sbom: true
+          tags: ${{ steps.tags.outputs.list }}

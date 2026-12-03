@@ -19,6 +19,7 @@ import { canonicalRequestUrl } from '@ignoti/shared';
 import { ApiClient, createApiClient } from './api/client';
 import { signDeviceBindingJWS } from './api/root-jws';
 import { signSessionBindingJWS } from './api/session-jws';
+import { validateUuid } from './api/validation';
 import {
   creationOptionsFromServer,
   extractChallenge,
@@ -468,6 +469,7 @@ export class Ignoti {
     credentialId: string
   ): Promise<void> {
     this.ensureInitialized();
+    validateUuid(deviceId, 'deviceId');
 
     const rootKeySet = await deriveRootKeysFromMnemonic(mnemonic);
     const rootSignature = await signDeviceBindingJWS(
@@ -513,6 +515,7 @@ export class Ignoti {
 
   async revokeSession(targetSessionId: string): Promise<void> {
     this.ensureInitialized();
+    validateUuid(targetSessionId, 'targetSessionId');
     if (!this.session) {
       throw new IgnotiError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
     }

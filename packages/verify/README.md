@@ -94,9 +94,10 @@ malformed response - and `TypeError` when `url` is not a path. An invalid sessio
 
 | Option      | Default | Description                                             |
 |-------------|---------|---------------------------------------------------------|
-| `serverUrl` | -       | Base URL of your self-hosted Ignoti server. Required.  |
+| `serverUrl` | -       | Base URL of your self-hosted Ignoti server. Required. Must be `https`, except for `localhost`, `127.0.0.1` and `[::1]`. Redirects are not followed. |
 | `publicUrl` | -       | Public base URL of your backend. Required.              |
 | `introspectionSecret` | - | The Ignoti server's `INTROSPECTION_SECRET`, sent as a bearer token. Required. Keep it out of client code. |
+| `allowInsecureHttp` | `false` | Allow an `http` `serverUrl` on a non-loopback host. The introspection secret and session identities then travel unencrypted, so only use it on a private network you trust. |
 | `timeoutMs` | `5000`  | Abort the verification request after this many ms.      |
 | `fetch`     | global  | Custom fetch implementation (tests, edge runtimes).     |
 

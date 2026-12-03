@@ -11,7 +11,7 @@ import {
 } from '@/constants';
 import type { CurrentSessionResponse } from '@/types';
 import type { MakeRequest } from './core';
-import { validateString } from './validation';
+import { validateString, validateUuid } from './validation';
 
 interface RawSessionsResponse {
   sessions: Array<{
@@ -94,11 +94,7 @@ export class SessionsApiClient {
     signature: string,
     jti: string
   ): Promise<{ ok: boolean }> {
-    const validatedTargetId = validateString(
-      targetSessionId,
-      'targetSessionId',
-      VALIDATION.MAX_SESSION_TOKEN_LENGTH
-    );
+    const validatedTargetId = validateUuid(targetSessionId, 'targetSessionId');
     const validatedCurrentId = validateString(
       currentSessionId,
       'currentSessionId',

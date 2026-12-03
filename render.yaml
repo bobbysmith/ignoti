@@ -28,3 +28,4 @@ databases:
   - name: ignoti-db
     databaseName: ignoti
     user: ignoti
+    ipAllowList: [] # internal connections only

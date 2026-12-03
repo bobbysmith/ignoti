@@ -12,7 +12,7 @@ import {
 import type { GetDevicesResponse } from '@/types';
 
 import type { MakeRequest } from './core';
-import { validateString } from './validation';
+import { validateString, validateUuid } from './validation';
 
 export class DevicesApiClient {
   constructor(protected makeRequest: MakeRequest) {}
@@ -48,7 +48,7 @@ export class DevicesApiClient {
   }
 
   async revokeDevice(deviceId: string, rootSignature: string): Promise<{ ok: boolean }> {
-    const validatedDeviceId = validateString(deviceId, 'deviceId', VALIDATION.MAX_DEVICE_ID_LENGTH);
+    const validatedDeviceId = validateUuid(deviceId, 'deviceId');
     const validatedSignature = validateString(
       rootSignature,
       'rootSignature',

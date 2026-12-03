@@ -2,6 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErrorCodes, IgnotiError } from '@/core/errors.ts';
 import { Ignoti } from '@/ignoti.ts';
 
+const SESSION_1 = '00000000-0000-4000-8000-00000000000a';
+const OTHER_SESSION = '00000000-0000-4000-8000-00000000000b';
+const DEVICE_1 = '00000000-0000-4000-8000-00000000000d';
+const DEVICE_2 = '00000000-0000-4000-8000-00000000000e';
+
 const {
   mockGenerateMnemonic,
   mockDeriveRootKeys,
@@ -153,12 +158,12 @@ function makeOptions(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function storedSession(sessionId = 'sess-1') {
+function storedSession(sessionId = SESSION_1) {
   return { sessionId, privateKey: SESSION_PRIVATE_KEY, publicKey: SESSION_PUBLIC_KEY };
 }
 
-function currentSessionResponse(sessionId = 'sess-1') {
-  return { sessionId, userId: 'user-1', deviceId: 'device-1', expiresAt: Date.now() + 3_600_000 };
+function currentSessionResponse(sessionId = SESSION_1) {
+  return { sessionId, userId: 'user-1', deviceId: DEVICE_1, expiresAt: Date.now() + 3_600_000 };
 }
 
 function unauthorized() {
@@ -181,7 +186,7 @@ function stubCreateIdentityMocks(registerUserOptions = makeOptions()) {
   mockDeriveRootKeys.mockResolvedValue(makeRootKeySet());
   mockRegisterUser.mockResolvedValue({ userId: 'user-1', options: registerUserOptions });
   mockCreatePasskey.mockResolvedValue(makePasskeyResponse());
-  mockRegisterDevice.mockResolvedValue({ deviceId: 'device-1', credentialId: 'cred-id' });
+  mockRegisterDevice.mockResolvedValue({ deviceId: DEVICE_1, credentialId: 'cred-id' });
 }
 
 function stubLoginMocks(
@@ -190,13 +195,13 @@ function stubLoginMocks(
   const expiresAt = opts.expiresAt ?? Date.now() + 3_600_000;
   mockRequestChallenge.mockResolvedValue({ options: opts.challengeOptions ?? makeOptions() });
   mockGetPasskeyAssertion.mockResolvedValue({ id: 'cred', type: 'public-key' });
-  mockLogin.mockResolvedValue({ sessionChallenge: 'ch', deviceId: 'device-1' });
+  mockLogin.mockResolvedValue({ sessionChallenge: 'ch', deviceId: DEVICE_1 });
   mockGenerateSessionKeypair.mockResolvedValue({
     privateKey: SESSION_PRIVATE_KEY,
     publicKey: SESSION_PUBLIC_KEY,
   });
-  mockCreateSession.mockResolvedValue({ sessionId: 'sess-1', expiresAt, userId: 'user-1' });
-  return { sessionId: 'sess-1', expiresAt, userId: 'user-1', deviceId: 'device-1' };
+  mockCreateSession.mockResolvedValue({ sessionId: SESSION_1, expiresAt, userId: 'user-1' });
+  return { sessionId: SESSION_1, expiresAt, userId: 'user-1', deviceId: DEVICE_1 };
 }
 
 async function withSession(opts?: Parameters<typeof stubLoginMocks>[0]) {
@@ -261,7 +266,7 @@ describe('Ignoti', () => {
       expect(Array.isArray(result.mnemonic)).toBe(true);
       expect(result.mnemonic.length).toBe(12);
       expect(result.userId).toBe('user-1');
-      expect(result.deviceId).toBe('device-1');
+      expect(result.deviceId).toBe(DEVICE_1);
       expect(mockRegisterUser).toHaveBeenCalledWith({ rootPublicKey: 'root-pub-b64' });
       expect(mockCreatePasskey).toHaveBeenCalled();
       expect(mockRegisterDevice).toHaveBeenCalledWith(
@@ -300,7 +305,7 @@ describe('Ignoti', () => {
         deviceId: info.deviceId,
         expiresAt: info.expiresAt,
       });
-      expect(g.getSession()).toMatchObject({ sessionId: info.sessionId, deviceId: 'device-1' });
+      expect(g.getSession()).toMatchObject({ sessionId: info.sessionId, deviceId: DEVICE_1 });
     });
 
     it('rethrows when signSessionBindingJWS throws', async () => {
@@ -319,7 +324,7 @@ describe('Ignoti', () => {
     it('stores the session id and keypair after the server creates the session', async () => {
       await withSession();
       expect(mockKeyStoreSave).toHaveBeenCalledTimes(1);
-      expect(mockKeyStoreSave).toHaveBeenCalledWith(storedSession('sess-1'));
+      expect(mockKeyStoreSave).toHaveBeenCalledWith(storedSession(SESSION_1));
       expect(mockCreateSession.mock.invocationCallOrder[0]).toBeLessThan(
         mockKeyStoreSave.mock.invocationCallOrder[0]
       );
@@ -349,7 +354,7 @@ describe('Ignoti', () => {
       mockRevokeAllSessions.mockResolvedValue({ revoked: 1 });
       await g.revokeAllSessions();
       expect(mockKeyStoreClear).toHaveBeenCalledTimes(1);
-      expect(mockKeyStoreClear).toHaveBeenCalledWith('sess-1');
+      expect(mockKeyStoreClear).toHaveBeenCalledWith(SESSION_1);
     });
   });
 
@@ -400,7 +405,7 @@ describe('Ignoti', () => {
       const { g } = await withSession();
       const info = g.getSession();
       expect(info).not.toHaveProperty('sessionPrivateKey');
-      expect(info).toMatchObject({ sessionId: 'sess-1', userId: 'user-1', deviceId: 'device-1' });
+      expect(info).toMatchObject({ sessionId: SESSION_1, userId: 'user-1', deviceId: DEVICE_1 });
     });
 
     it('returns null once the session has passed its expiry', async () => {
@@ -522,11 +527,11 @@ describe('Ignoti', () => {
     it('returns device list on success', async () => {
       const { g } = await withSession();
       mockGetDevices.mockResolvedValue({
-        devices: [{ id: 'device-1', credentialId: 'cred-id', name: 'My Device', createdAt: 0 }],
+        devices: [{ id: DEVICE_1, credentialId: 'cred-id', name: 'My Device', createdAt: 0 }],
       });
       const devices = await g.getDevices();
       expect(devices).toHaveLength(1);
-      expect(devices[0].id).toBe('device-1');
+      expect(devices[0].id).toBe(DEVICE_1);
     });
   });
 
@@ -539,17 +544,29 @@ describe('Ignoti', () => {
       mockRevokeDevice.mockResolvedValue({ ok: true });
 
       await expect(
-        g.revokeDevice('device-1', MNEMONIC, 'user-1', 'cred-id')
+        g.revokeDevice(DEVICE_1, MNEMONIC, 'user-1', 'cred-id')
       ).resolves.toBeUndefined();
       expect(mockSignDeviceBindingJWS).toHaveBeenCalledWith(
         {
           purpose: 'revoke-device',
           userId: 'user-1',
           credentialId: 'cred-id',
-          challenge: 'device-1',
+          challenge: DEVICE_1,
         },
         expect.anything()
       );
+    });
+
+    it.each([
+      'x/..',
+      `${DEVICE_1} `,
+    ])('rejects the non-UUID deviceId %j before signing', async deviceId => {
+      const g = initializedSdk();
+      await expect(g.revokeDevice(deviceId, MNEMONIC, 'user-1', 'cred-id')).rejects.toMatchObject({
+        code: ErrorCodes.INVALID_INPUT,
+      });
+      expect(mockDeriveRootKeys).not.toHaveBeenCalled();
+      expect(mockRevokeDevice).not.toHaveBeenCalled();
     });
 
     it('calls revokeDevice API with correct deviceId and root signature', async () => {
@@ -557,19 +574,19 @@ describe('Ignoti', () => {
       mockDeriveRootKeys.mockResolvedValue(makeRootKeySet());
       mockRevokeDevice.mockResolvedValue({ ok: true });
 
-      await g.revokeDevice('device-1', MNEMONIC, 'user-1', 'cred-id');
+      await g.revokeDevice(DEVICE_1, MNEMONIC, 'user-1', 'cred-id');
 
-      expect(mockRevokeDevice).toHaveBeenCalledWith('device-1', 'root-sig');
+      expect(mockRevokeDevice).toHaveBeenCalledWith(DEVICE_1, 'root-sig');
     });
 
     it('clears local state and fires onSessionChange when revoking the current device', async () => {
-      const { g } = await withSession(); // session is bound to device-1
+      const { g } = await withSession(); // session is bound to DEVICE_1
       mockDeriveRootKeys.mockResolvedValue(makeRootKeySet());
       mockRevokeDevice.mockResolvedValue({ ok: true });
       const cb = vi.fn();
       g.onSessionChange(cb);
 
-      await g.revokeDevice('device-1', MNEMONIC, 'user-1', 'cred-id');
+      await g.revokeDevice(DEVICE_1, MNEMONIC, 'user-1', 'cred-id');
 
       expect(cb).toHaveBeenCalledWith(null);
       expect(g.getSession()).toBeNull();
@@ -577,13 +594,13 @@ describe('Ignoti', () => {
     });
 
     it('leaves the current session intact when revoking a different device', async () => {
-      const { g, sessionId } = await withSession(); // session is bound to device-1
+      const { g, sessionId } = await withSession(); // session is bound to DEVICE_1
       mockDeriveRootKeys.mockResolvedValue(makeRootKeySet());
       mockRevokeDevice.mockResolvedValue({ ok: true });
       const cb = vi.fn();
       g.onSessionChange(cb);
 
-      await g.revokeDevice('device-2', MNEMONIC, 'user-1', 'cred-id');
+      await g.revokeDevice(DEVICE_2, MNEMONIC, 'user-1', 'cred-id');
 
       expect(cb).not.toHaveBeenCalled();
       expect(g.getSession()?.sessionId).toBe(sessionId);
@@ -602,8 +619,8 @@ describe('Ignoti', () => {
       mockGetSessions.mockResolvedValue({
         sessions: [
           {
-            id: 'sess-1',
-            deviceId: 'device-1',
+            id: SESSION_1,
+            deviceId: DEVICE_1,
             createdAt: '2024-01-01T00:00:00.000Z',
             lastUsedAt: null,
             expiresAt: '2024-01-08T00:00:00.000Z',
@@ -613,7 +630,7 @@ describe('Ignoti', () => {
       });
       const sessions = await g.getSessions();
       expect(sessions).toHaveLength(1);
-      expect(sessions[0].id).toBe('sess-1');
+      expect(sessions[0].id).toBe(SESSION_1);
       expect(sessions[0].expiresAt).toBe(new Date('2024-01-08T00:00:00.000Z').getTime());
     });
 
@@ -633,15 +650,26 @@ describe('Ignoti', () => {
   describe('revokeSession', () => {
     it('throws NO_KEYS when no session', async () => {
       const g = initializedSdk();
-      await expect(g.revokeSession('other-sess')).rejects.toThrow(IgnotiError);
+      await expect(g.revokeSession(OTHER_SESSION)).rejects.toThrow(IgnotiError);
+    });
+
+    it.each([
+      'x/..',
+      `${OTHER_SESSION} `,
+    ])('rejects the non-UUID targetSessionId %j before signing', async target => {
+      const { g } = await withSession();
+      await expect(g.revokeSession(target)).rejects.toMatchObject({
+        code: ErrorCodes.INVALID_INPUT,
+      });
+      expect(mockRevokeSession).not.toHaveBeenCalled();
     });
 
     it('revokes another session without clearing local session', async () => {
       const { g, sessionId } = await withSession();
       mockRevokeSession.mockResolvedValue({ ok: true });
-      await g.revokeSession('other-sess');
+      await g.revokeSession(OTHER_SESSION);
       expect(mockRevokeSession).toHaveBeenCalledWith(
-        'other-sess',
+        OTHER_SESSION,
         sessionId,
         expect.any(Number),
         'sig-abc',
@@ -701,13 +729,13 @@ describe('Ignoti', () => {
       mockDeriveRootKeys.mockResolvedValue(makeRootKeySet());
       mockRecoverAccount.mockResolvedValue({ userId: 'user-1', options: makeOptions() });
       mockCreatePasskey.mockResolvedValue(makePasskeyResponse());
-      mockRegisterDevice.mockResolvedValue({ deviceId: 'device-2', credentialId: 'cred-id' });
+      mockRegisterDevice.mockResolvedValue({ deviceId: DEVICE_2, credentialId: 'cred-id' });
 
       const g = initializedSdk();
       const result = await g.recoverIdentity('word '.repeat(12).trim());
 
       expect(result.userId).toBe('user-1');
-      expect(result.deviceId).toBe('device-2');
+      expect(result.deviceId).toBe(DEVICE_2);
       expect(mockSignDeviceBindingJWS).toHaveBeenCalledWith(
         expect.objectContaining({ purpose: 'recover-device', attestationHash: 'sha256(ao)' }),
         expect.anything()
@@ -788,7 +816,7 @@ describe('Ignoti', () => {
       mockRevokeSession.mockResolvedValue({ ok: true });
       const cb = vi.fn();
       g.onSessionChange(cb);
-      await g.revokeSession('other-session');
+      await g.revokeSession(OTHER_SESSION);
       expect(cb).not.toHaveBeenCalled();
     });
 
@@ -805,7 +833,7 @@ describe('Ignoti', () => {
       mockDeriveRootKeys.mockResolvedValue(makeRootKeySet());
       mockRecoverAccount.mockResolvedValue({ userId: 'user-1', options: makeOptions() });
       mockCreatePasskey.mockResolvedValue(makePasskeyResponse());
-      mockRegisterDevice.mockResolvedValue({ deviceId: 'device-2', credentialId: 'cred-id' });
+      mockRegisterDevice.mockResolvedValue({ deviceId: DEVICE_2, credentialId: 'cred-id' });
       const info = stubLoginMocks();
 
       const g = initializedSdk();
@@ -848,7 +876,7 @@ describe('Ignoti', () => {
 
       await capturedOnUnauthorized()('sess-old');
 
-      expect(g.getSession()).toMatchObject({ sessionId: 'sess-1' });
+      expect(g.getSession()).toMatchObject({ sessionId: SESSION_1 });
       expect(mockKeyStoreClear).toHaveBeenCalledWith('sess-old');
       expect(cb).not.toHaveBeenCalled();
     });
@@ -878,12 +906,12 @@ describe('Ignoti', () => {
         expect.objectContaining({
           htm: 'GET',
           htu: 'http://localhost/api/sessions/current',
-          sessionId: 'sess-1',
+          sessionId: SESSION_1,
         }),
         SESSION_PRIVATE_KEY
       );
       expect(mockGetCurrentSession).toHaveBeenCalledWith(
-        'sess-1',
+        SESSION_1,
         expect.any(Number),
         'sig-abc',
         expect.any(String)
@@ -895,9 +923,9 @@ describe('Ignoti', () => {
       const g = initializedSdk();
       await g.restoreSession();
       expect(g.getSession()).toMatchObject({
-        sessionId: 'sess-1',
+        sessionId: SESSION_1,
         userId: 'user-1',
-        deviceId: 'device-1',
+        deviceId: DEVICE_1,
       });
     });
 
@@ -937,10 +965,10 @@ describe('Ignoti', () => {
       await g.restoreSession();
 
       expect(mockApiClientSignRequest).toHaveBeenCalledWith(
-        expect.objectContaining({ sessionId: 'sess-1' }),
+        expect.objectContaining({ sessionId: SESSION_1 }),
         memoryPrivate
       );
-      expect(g.getSession()).toMatchObject({ sessionId: 'sess-1' });
+      expect(g.getSession()).toMatchObject({ sessionId: SESSION_1 });
     });
 
     it('converts a 401 to NO_KEYS and clears that stored session', async () => {
@@ -949,7 +977,7 @@ describe('Ignoti', () => {
       const err = (await g.restoreSession().catch(e => e)) as IgnotiError;
       expect(err.code).toBe('NO_KEYS');
       expect(err.message).toContain('No active session');
-      expect(mockKeyStoreClear).toHaveBeenCalledWith('sess-1');
+      expect(mockKeyStoreClear).toHaveBeenCalledWith(SESSION_1);
       expect(g.getSession()).toBeNull();
     });
 
@@ -989,7 +1017,7 @@ describe('Ignoti', () => {
       respond?.(currentSessionResponse('sess-old'));
       await restoring;
 
-      expect(g.getSession()).toMatchObject({ sessionId: 'sess-1' });
+      expect(g.getSession()).toMatchObject({ sessionId: SESSION_1 });
     });
 
     it('leaves session null when restore fails', async () => {

@@ -36,3 +36,19 @@ export function validateString(
 
   return trimmed;
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Validates that a value is a UUID, so it is safe to place in a URL path
+ * @param value - Value to validate
+ * @param fieldName - Name of the field for error messages
+ * @returns The value, unchanged
+ * @throws IgnotiError if the value is not a UUID
+ */
+export function validateUuid(value: unknown, fieldName: string): string {
+  if (typeof value !== 'string' || !UUID_RE.test(value)) {
+    throw new IgnotiError(`${fieldName} must be a UUID`, ErrorCodes.INVALID_INPUT);
+  }
+  return value;
+}

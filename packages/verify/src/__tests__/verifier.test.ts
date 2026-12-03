@@ -9,7 +9,7 @@ import {
   type IncomingHeaders,
 } from '../index.js';
 
-const SERVER_URL = 'http://ignoti.internal:8787';
+const SERVER_URL = 'https://ignoti.internal:8787';
 const PUBLIC_URL = 'https://api.example.com';
 const INTROSPECTION_SECRET = 'test-introspection-secret-0123456789abcdef';
 const SESSION_ID = '550e8400-e29b-41d4-a716-446655440001';
@@ -62,6 +62,33 @@ describe('IgnotiVerifier', () => {
   describe('constructor', () => {
     it('throws IgnotiVerifyError on an invalid serverUrl', () => {
       expect(() => makeVerifier({ serverUrl: 'not a url' })).toThrow(IgnotiVerifyError);
+    });
+
+    it.each([
+      'http://ignoti.internal:8787',
+      'ftp://ignoti.internal',
+    ])('rejects the non-https serverUrl %s', serverUrl => {
+      expect(() => makeVerifier({ serverUrl })).toThrow('serverUrl must use https');
+    });
+
+    it.each([
+      'http://localhost:8787',
+      'http://127.0.0.1:8787',
+      'http://[::1]:8787',
+    ])('accepts the loopback http serverUrl %s', serverUrl => {
+      expect(() => makeVerifier({ serverUrl })).not.toThrow();
+    });
+
+    it('accepts a non-loopback http serverUrl with allowInsecureHttp', () => {
+      expect(() =>
+        makeVerifier({ serverUrl: 'http://ignoti.internal:8787', allowInsecureHttp: true })
+      ).not.toThrow();
+    });
+
+    it('rejects a non-http scheme even with allowInsecureHttp', () => {
+      expect(() =>
+        makeVerifier({ serverUrl: 'ftp://ignoti.internal', allowInsecureHttp: true })
+      ).toThrow('serverUrl must use https');
     });
 
     it('throws IgnotiVerifyError on an invalid publicUrl', () => {
@@ -136,6 +163,16 @@ describe('IgnotiVerifier', () => {
       ).rejects.toMatchObject({ name: 'IgnotiVerifyError', httpStatus: 401 });
     });
 
+    it('throws IgnotiVerifyError on a redirect instead of following it', async () => {
+      fetchMock.mockResolvedValue(
+        new Response(null, { status: 302, headers: { Location: 'https://evil.example/' } })
+      );
+      await expect(
+        makeVerifier().verify({ method: 'GET', url: '/api/feed', headers: makeHeaders() })
+      ).rejects.toMatchObject({ name: 'IgnotiVerifyError', httpStatus: 302 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
     it('strips a trailing slash from serverUrl', async () => {
       fetchMock.mockResolvedValue(jsonResponse(VALID_RESPONSE));
       const verifier = makeVerifier({ serverUrl: `${SERVER_URL}/` });
@@ -179,6 +216,7 @@ describe('IgnotiVerifier', () => {
       const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
       expect(url).toBe(`${SERVER_URL}/api/sessions/verify`);
       expect(init.method).toBe('POST');
+      expect(init.redirect).toBe('manual');
       expect(JSON.parse(init.body as string)).toEqual({
         method: 'GET',
         url: `${PUBLIC_URL}/api/feed`,

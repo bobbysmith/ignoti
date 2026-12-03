@@ -288,7 +288,7 @@ Returns: `Promise<void>`
 
 Throws:
 - `NOT_INITIALIZED`
-- `INVALID_INPUT` - invalid mnemonic phrase
+- `INVALID_INPUT` - invalid mnemonic phrase, or `deviceId` is not a UUID
 - `INVALID_SIGNATURE` - the mnemonic does not match this account (root signature rejected)
 - `API_ERROR` - device not found or other server error
 
@@ -324,6 +324,7 @@ Returns: `Promise<void>`
 
 Throws:
 - `NOT_INITIALIZED`
+- `INVALID_INPUT` - `sessionId` is not a UUID
 - `NO_KEYS` - not logged in
 - `CLOCK_SKEW` - device clock is too far off the server's
 - `API_ERROR` - network failure or server error

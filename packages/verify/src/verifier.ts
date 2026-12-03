@@ -28,6 +28,7 @@ import type {
 
 const VERIFY_PATH = '/api/sessions/verify';
 const DEFAULT_TIMEOUT_MS = 5_000;
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 // Incoming header names, lowercased once. Node lowercases incoming headers,
 // but plucking is case-insensitive anyway for non-Node runtimes.
@@ -56,10 +57,19 @@ export class IgnotiVerifier {
   private readonly fetchImpl: typeof fetch;
 
   constructor(options: IgnotiVerifierOptions) {
+    let server: URL;
     try {
-      new URL(options.serverUrl);
+      server = new URL(options.serverUrl);
     } catch {
       throw new IgnotiVerifyError(`Invalid serverUrl: ${options.serverUrl}`);
+    }
+    const httpAllowed =
+      server.protocol === 'http:' &&
+      (LOOPBACK_HOSTS.has(server.hostname) || options.allowInsecureHttp === true);
+    if (server.protocol !== 'https:' && !httpAllowed) {
+      throw new IgnotiVerifyError(
+        'serverUrl must use https (http is allowed for loopback, or with allowInsecureHttp)'
+      );
     }
     try {
       new URL(options.publicUrl);
@@ -113,6 +123,7 @@ export class IgnotiVerifier {
     try {
       response = await this.fetchImpl(`${this.serverUrl}${VERIFY_PATH}`, {
         method: 'POST',
+        redirect: 'manual',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${this.#introspectionSecret}`,

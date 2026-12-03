@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateString } from '@/api/validation.ts';
+import { validateString, validateUuid } from '@/api/validation.ts';
 
 const MAX_STRING_LENGTH = 100;
 
@@ -39,5 +39,23 @@ describe('validateString', () => {
     expect(() =>
       validateString('a'.repeat(MAX_STRING_LENGTH + 1), 'rootPublicKey', MAX_STRING_LENGTH)
     ).toThrow('rootPublicKey');
+  });
+});
+
+describe('validateUuid', () => {
+  it('returns a UUID unchanged, in either case', () => {
+    const id = '550E8400-e29b-41d4-a716-446655440000';
+    expect(validateUuid(id, 'id')).toBe(id);
+  });
+
+  it.each([
+    undefined,
+    42,
+    '',
+    'x/..',
+    '550e8400-e29b-41d4-a716-44665544000',
+    ' 550e8400-e29b-41d4-a716-446655440000',
+  ])('rejects %j', value => {
+    expect(() => validateUuid(value, 'id')).toThrow('id must be a UUID');
   });
 });
