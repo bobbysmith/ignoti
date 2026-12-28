@@ -8,7 +8,7 @@ const __dirname = fileURLToPath(new URL('.', import.meta.url));
 // @ignoti/shared is private, so it is bundled into the JS and the types.
 export default defineConfig({
   build: {
-    target: 'node18',
+    target: 'node22',
     minify: false,
     lib: {
       entry: resolve(__dirname, 'src/index.ts'),
