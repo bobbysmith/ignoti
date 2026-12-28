@@ -21,7 +21,7 @@ const credentialId = z.string().min(1).max(MAX_CREDENTIAL_ID_LENGTH).regex(BASE6
 export const registerBody = z.object({ rootPublicKey });
 
 export const registerDeviceBody = z.object({
-  userId: z.string().uuid(),
+  userId: z.uuid(),
   registrationResponse: z
     .object({
       id: credentialId,
@@ -36,9 +36,9 @@ export const registerDeviceBody = z.object({
           .optional(),
       }),
       authenticatorAttachment: z.string().optional(),
-      clientExtensionResults: z.record(z.unknown()).optional(),
+      clientExtensionResults: z.record(z.string(), z.unknown()).optional(),
     })
-    .passthrough(),
+    .loose(),
   rootSignature: z
     .string()
     .min(VALIDATION.MIN_ROOT_SIGNATURE_LENGTH)
@@ -63,9 +63,9 @@ export const loginBody = z.object({
         userHandle: z.string().nullable().optional(),
       }),
       authenticatorAttachment: z.string().optional(),
-      clientExtensionResults: z.record(z.unknown()).optional(),
+      clientExtensionResults: z.record(z.string(), z.unknown()).optional(),
     })
-    .passthrough(),
+    .loose(),
 });
 
 export const sessionBody = z.object({

@@ -46,7 +46,7 @@ declare module 'fastify' {
   }
 }
 
-const uuidSchema = z.string().uuid();
+const uuidSchema = z.uuid();
 
 export function registerSessionAuthPlugin(app: FastifyInstance): void {
   app.decorateRequest('sessionContext', null);

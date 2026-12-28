@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import { ERROR_CODES, ROUTES } from '../constants.js';
 import {
   getSessionsForUser,
@@ -34,7 +35,7 @@ export async function registerSessionRoutes(app: FastifyInstance) {
     async (req, reply) => {
       const parsed = verifySessionBody.safeParse(req.body);
       if (!parsed.success) {
-        return sendError(reply, 400, ERROR_CODES.INVALID_INPUT, parsed.error.flatten());
+        return sendError(reply, 400, ERROR_CODES.INVALID_INPUT, z.flattenError(parsed.error));
       }
       const { method, url, authorization, nonce, timestamp, signature } = parsed.data;
 
@@ -107,7 +108,7 @@ export async function registerSessionRoutes(app: FastifyInstance) {
   app.delete(ROUTES.SESSIONS.REVOKE, { preHandler: [requireSession] }, async (req, reply) => {
     const parsedParams = revokeSessionParams.safeParse(req.params);
     if (!parsedParams.success) {
-      return sendError(reply, 400, ERROR_CODES.INVALID_INPUT, parsedParams.error.flatten());
+      return sendError(reply, 400, ERROR_CODES.INVALID_INPUT, z.flattenError(parsedParams.error));
     }
     const { id: targetSessionId } = parsedParams.data;
 

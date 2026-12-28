@@ -5,6 +5,7 @@ import {
   verifyRegistrationResponse,
 } from '@simplewebauthn/server';
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import { config } from '../config.js';
 import {
   ERROR_CODES,
@@ -54,7 +55,7 @@ export async function registerAuthRoutes(app: FastifyInstance) {
     async (req, reply) => {
       const parsed = registerBody.safeParse(req.body);
       if (!parsed.success) {
-        return sendError(reply, 400, ERROR_CODES.INVALID_INPUT, parsed.error.flatten());
+        return sendError(reply, 400, ERROR_CODES.INVALID_INPUT, z.flattenError(parsed.error));
       }
       const { rootPublicKey } = parsed.data;
 
@@ -81,7 +82,7 @@ export async function registerAuthRoutes(app: FastifyInstance) {
     async (req, reply) => {
       const parsed = registerDeviceBody.safeParse(req.body);
       if (!parsed.success) {
-        return sendError(reply, 400, ERROR_CODES.INVALID_INPUT, parsed.error.flatten());
+        return sendError(reply, 400, ERROR_CODES.INVALID_INPUT, z.flattenError(parsed.error));
       }
       const { userId, registrationResponse, rootSignature, deviceName } = parsed.data;
 
@@ -232,7 +233,7 @@ export async function registerAuthRoutes(app: FastifyInstance) {
   app.post(ROUTES.AUTH.LOGIN, { config: { rateLimit: RATE_LIMITS.LOGIN } }, async (req, reply) => {
     const parsed = loginBody.safeParse(req.body);
     if (!parsed.success) {
-      return sendError(reply, 400, ERROR_CODES.INVALID_INPUT, parsed.error.flatten());
+      return sendError(reply, 400, ERROR_CODES.INVALID_INPUT, z.flattenError(parsed.error));
     }
     const { assertion } = parsed.data;
 
@@ -320,7 +321,7 @@ export async function registerAuthRoutes(app: FastifyInstance) {
     async (req, reply) => {
       const parsed = sessionBody.safeParse(req.body);
       if (!parsed.success) {
-        return sendError(reply, 400, ERROR_CODES.INVALID_INPUT, parsed.error.flatten());
+        return sendError(reply, 400, ERROR_CODES.INVALID_INPUT, z.flattenError(parsed.error));
       }
       const { sessionBinding } = parsed.data;
 
@@ -379,7 +380,7 @@ export async function registerAuthRoutes(app: FastifyInstance) {
     async (req, reply) => {
       const parsed = recoverBody.safeParse(req.body);
       if (!parsed.success) {
-        return sendError(reply, 400, ERROR_CODES.INVALID_INPUT, parsed.error.flatten());
+        return sendError(reply, 400, ERROR_CODES.INVALID_INPUT, z.flattenError(parsed.error));
       }
       const { rootPublicKey } = parsed.data;
 
