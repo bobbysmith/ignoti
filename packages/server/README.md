@@ -13,7 +13,7 @@ pnpm dev                   # http://localhost:8787/health
 
 ## Database
 
-Works with any Postgres 14+. Schema lives in `src/db/schema.sql`.
+Works with any Postgres 14+. The schema is built by the numbered migrations in `src/db/migrations`.
 
 ## Endpoints
 
