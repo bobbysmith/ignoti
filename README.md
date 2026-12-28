@@ -59,20 +59,22 @@ For a full walkthrough see [docs/getting-started.md](./docs/getting-started.md).
 
 **1. Deploy the server**
 
-Ignoti ships as a Docker image. The included `docker-compose.yml` starts the server and a Postgres database
-together and runs migrations automatically on first boot.
+Ignoti ships as a Docker image, `ignoti/server` on Docker Hub. The included `docker-compose.yml` pulls it, starts
+it with a Postgres database, and runs migrations automatically on first boot. Set `IGNOTI_IMAGE` in `.env` to pin
+a version, for example `IGNOTI_IMAGE=ignoti/server:v1.0.0`.
 
 ```bash
 curl -O https://raw.githubusercontent.com/bobbysmith/ignoti/main/docker-compose.yml
 curl -O https://raw.githubusercontent.com/bobbysmith/ignoti/main/.env.example
 
-# Set RP_ID, RP_ORIGIN, and INTROSPECTION_SECRET - see Environment variables below
+# Set RP_ID, RP_ORIGIN, PUBLIC_URL, and INTROSPECTION_SECRET - see Environment variables below
 cp .env.example .env
 
 docker compose up -d
 ```
 
-The server listens on port `8787` by default.
+The server listens on port `8787` by default. From a clone of this repository, `docker compose up -d --build` builds
+the image from source instead.
 
 **2. Install the client SDK**
 

@@ -14,7 +14,10 @@ services:
       timeout: 5s
       retries: 5
 
+  # Pulls the published image. From a clone of the repository, run
+  # `docker compose up -d --build` to build it from source instead.
   migrate:
+    image: ${IGNOTI_IMAGE:-ignoti/server:latest}
     build: .
     command: ["node", "dist/db/migrate.js"]
     environment:
@@ -25,6 +28,7 @@ services:
     restart: on-failure
 
   server:
+    image: ${IGNOTI_IMAGE:-ignoti/server:latest}
     build: .
     restart: unless-stopped
     ports:

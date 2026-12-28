@@ -43,7 +43,9 @@ Start the stack:
 docker compose up -d
 ```
 
-The server starts on port `8787`. Database migrations run automatically on first boot.
+Compose pulls the `ignoti/server` image from Docker Hub. To pin a version, add `IGNOTI_IMAGE=ignoti/server:v1.0.0`
+(or any released tag) to `.env`. The server starts on port `8787`. Database migrations run automatically on first
+boot.
 
 > **WebAuthn requires a secure context.** Your frontend must be served over HTTPS (the sole
 > exception is `localhost` during development). Over plain HTTP on any other host the browser
