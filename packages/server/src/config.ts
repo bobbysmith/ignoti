@@ -24,7 +24,7 @@ const introspectionSecret = z.preprocess(
 const envSchema = z.object({
   PORT: z.coerce.number().default(8787),
   HOST: z.string().default('0.0.0.0'),
-  DATABASE_URL: z.string().url(),
+  DATABASE_URL: z.url(),
   DB_PREPARE: z
     .string()
     .default('true')
@@ -32,7 +32,6 @@ const envSchema = z.object({
   // Public base URL of this server. Must equal the SDK's `backendUrl`; session
   // request signatures are verified against it.
   PUBLIC_URL: z
-    .string()
     .url()
     .default('http://localhost:8787')
     .transform(v => v.replace(/\/+$/, '')),
@@ -54,7 +53,7 @@ const envSchema = z.object({
         .map(s => s.trim())
         .filter(Boolean)
     )
-    .pipe(z.array(z.string().url({ message: 'Each RP_ORIGIN entry must be a valid URL' }))),
+    .pipe(z.array(z.url({ error: 'Each RP_ORIGIN entry must be a valid URL' }))),
   CHALLENGE_TTL_SECONDS: z.coerce
     .number()
     .min(CHALLENGE_TTL_MIN_SECONDS)

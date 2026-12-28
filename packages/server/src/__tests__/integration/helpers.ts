@@ -5,7 +5,7 @@ import {
   ROOT_BINDING_TYP,
   SESSION_BINDING_TYP,
 } from '@ignoti/shared';
-import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { type CryptoKey, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { config } from '../../config.js';
 import { sql } from '../../db/client.js';
 

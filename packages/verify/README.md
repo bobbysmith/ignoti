@@ -3,7 +3,7 @@
 Server-side session verification for [Ignoti](https://github.com/bobbysmith/ignoti). Validates the signed
 session headers produced by the client SDK's `getSessionHeaders()` against your self-hosted Ignoti server.
 
-Zero runtime dependencies. Node 18+.
+Zero runtime dependencies. Node 24+.
 
 ## Usage
 

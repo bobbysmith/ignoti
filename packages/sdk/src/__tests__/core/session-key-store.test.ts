@@ -226,15 +226,14 @@ describe('session key store', () => {
   });
 
   describe('when storage fails', () => {
-    it.each<Failure>([
-      'open',
-      'get',
-      'abort',
-    ])('load resolves null on a %s failure', async failure => {
-      idb.records.set(SCOPE, await makeSession());
-      idb.failures.add(failure);
-      await expect(createSessionKeyStore(SCOPE).load()).resolves.toBeNull();
-    });
+    it.each<Failure>(['open', 'get', 'abort'])(
+      'load resolves null on a %s failure',
+      async failure => {
+        idb.records.set(SCOPE, await makeSession());
+        idb.failures.add(failure);
+        await expect(createSessionKeyStore(SCOPE).load()).resolves.toBeNull();
+      }
+    );
 
     it('save resolves false and leaves no stale session behind', async () => {
       const store = createSessionKeyStore(SCOPE);

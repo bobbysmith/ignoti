@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { sql } from '../../../db/client.js';
 import {
   getSessionsForUser,
@@ -10,6 +10,8 @@ import {
 } from '../../../db/queries/sessions.js';
 
 vi.mock('../../../db/client.js', () => ({ sql: vi.fn() }));
+
+const sqlMock = sql as unknown as Mock;
 
 const SESSION_ID = 'session-uuid-1234';
 const DEVICE_ID = 'device-uuid-abcd';
@@ -30,29 +32,27 @@ describe('sessions db queries', () => {
 
     it('returns { id, expires_at, user_id } when INSERT succeeds', async () => {
       const row = { id: SESSION_ID, expires_at: params.expiresAt, user_id: USER_ID };
-      vi.mocked(sql).mockResolvedValueOnce([row] as never);
+      sqlMock.mockResolvedValueOnce([row] as never);
       await expect(insertSession(params)).resolves.toEqual(row);
     });
 
     it('returns undefined when the device is revoked or missing', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      sqlMock.mockResolvedValueOnce([] as never);
       await expect(insertSession(params)).resolves.toBeUndefined();
     });
 
     it('locks the device row and only inserts for an unrevoked device', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      sqlMock.mockResolvedValueOnce([] as never);
       await insertSession(params);
-      const query = (vi.mocked(sql).mock.calls[0][0] as unknown as string[]).join('?');
+      const query = (sqlMock.mock.calls[0][0] as unknown as string[]).join('?');
       expect(query).toMatch(/revoked_at is null/);
       expect(query).toMatch(/for share/);
     });
 
     it('executes INSERT with deviceId, sessionPublicKey, and expiresAt', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([
-        { id: SESSION_ID, expires_at: params.expiresAt },
-      ] as never);
+      sqlMock.mockResolvedValueOnce([{ id: SESSION_ID, expires_at: params.expiresAt }] as never);
       await insertSession(params);
-      const args = vi.mocked(sql).mock.calls[0];
+      const args = sqlMock.mock.calls[0];
       expect(args).toEqual(
         expect.arrayContaining([DEVICE_ID, SESSION_PUBLIC_KEY, params.expiresAt])
       );
@@ -67,24 +67,24 @@ describe('sessions db queries', () => {
     };
 
     it('returns the SessionAuthRow when session exists and device is joined', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([activeRow] as never);
+      sqlMock.mockResolvedValueOnce([activeRow] as never);
       await expect(getSessionWithUser(SESSION_ID)).resolves.toEqual(activeRow);
     });
 
     it('returns undefined when sessionId is not found', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      sqlMock.mockResolvedValueOnce([] as never);
       await expect(getSessionWithUser(SESSION_ID)).resolves.toBeUndefined();
     });
 
     it('returns undefined when the device associated with the session is deleted (join returns nothing)', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      sqlMock.mockResolvedValueOnce([] as never);
       await expect(getSessionWithUser(SESSION_ID)).resolves.toBeUndefined();
     });
 
     it('selects revoked_at and does not filter by state (caller classifies after verifying)', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      sqlMock.mockResolvedValueOnce([] as never);
       await getSessionWithUser(SESSION_ID);
-      const query = vi.mocked(sql).mock.calls[0][0] as readonly string[];
+      const query = sqlMock.mock.calls[0][0] as readonly string[];
       const joined = query.join('');
       expect(joined).toContain('s.revoked_at');
       expect(joined).not.toContain('revoked_at is null');
@@ -92,29 +92,29 @@ describe('sessions db queries', () => {
     });
 
     it('selects the device revocation time so the caller can reject revoked devices', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      sqlMock.mockResolvedValueOnce([] as never);
       await getSessionWithUser(SESSION_ID);
-      const query = (vi.mocked(sql).mock.calls[0][0] as readonly string[]).join('');
+      const query = (sqlMock.mock.calls[0][0] as readonly string[]).join('');
       expect(query).toContain('d.revoked_at as device_revoked_at');
     });
 
     it('passes sessionId to the query', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      sqlMock.mockResolvedValueOnce([] as never);
       await getSessionWithUser(SESSION_ID);
-      expect(vi.mocked(sql).mock.calls[0]).toContain(SESSION_ID);
+      expect(sqlMock.mock.calls[0]).toContain(SESSION_ID);
     });
   });
 
   describe('touchSession', () => {
     it('executes UPDATE with the sessionId', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      sqlMock.mockResolvedValueOnce([] as never);
       await touchSession(SESSION_ID);
-      const args = vi.mocked(sql).mock.calls[0];
+      const args = sqlMock.mock.calls[0];
       expect(args).toEqual(expect.arrayContaining([SESSION_ID]));
     });
 
     it('resolves to void on success', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      sqlMock.mockResolvedValueOnce([] as never);
       await expect(touchSession(SESSION_ID)).resolves.toBeUndefined();
     });
   });
@@ -129,58 +129,58 @@ describe('sessions db queries', () => {
     };
 
     it('returns active sessions for the user', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([row] as never);
+      sqlMock.mockResolvedValueOnce([row] as never);
       await expect(getSessionsForUser(USER_ID)).resolves.toEqual([row]);
     });
 
     it('returns empty array when user has no active sessions', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      sqlMock.mockResolvedValueOnce([] as never);
       await expect(getSessionsForUser(USER_ID)).resolves.toEqual([]);
     });
 
     it('query filters by revoked_at is null', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      sqlMock.mockResolvedValueOnce([] as never);
       await getSessionsForUser(USER_ID);
-      const query = vi.mocked(sql).mock.calls[0][0] as readonly string[];
+      const query = sqlMock.mock.calls[0][0] as readonly string[];
       expect(query.join('')).toContain('revoked_at is null');
     });
 
     it('query filters by expires_at > now()', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      sqlMock.mockResolvedValueOnce([] as never);
       await getSessionsForUser(USER_ID);
-      const query = vi.mocked(sql).mock.calls[0][0] as readonly string[];
+      const query = sqlMock.mock.calls[0][0] as readonly string[];
       expect(query.join('')).toContain('expires_at > now()');
     });
 
     it('passes userId to the query', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      sqlMock.mockResolvedValueOnce([] as never);
       await getSessionsForUser(USER_ID);
-      expect(vi.mocked(sql).mock.calls[0]).toContain(USER_ID);
+      expect(sqlMock.mock.calls[0]).toContain(USER_ID);
     });
   });
 
   describe('revokeSessionForUser', () => {
     it('returns true when the session is revoked', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([{ id: SESSION_ID }] as never);
+      sqlMock.mockResolvedValueOnce([{ id: SESSION_ID }] as never);
       await expect(revokeSessionForUser(SESSION_ID, USER_ID)).resolves.toBe(true);
     });
 
     it('returns false when the session is not found or not owned', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      sqlMock.mockResolvedValueOnce([] as never);
       await expect(revokeSessionForUser(SESSION_ID, USER_ID)).resolves.toBe(false);
     });
 
     it('passes sessionId and userId to the query', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([{ id: SESSION_ID }] as never);
+      sqlMock.mockResolvedValueOnce([{ id: SESSION_ID }] as never);
       await revokeSessionForUser(SESSION_ID, USER_ID);
-      const args = vi.mocked(sql).mock.calls[0];
+      const args = sqlMock.mock.calls[0];
       expect(args).toEqual(expect.arrayContaining([SESSION_ID, USER_ID]));
     });
 
     it('query includes revoked_at is null and expires_at guards', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      sqlMock.mockResolvedValueOnce([] as never);
       await revokeSessionForUser(SESSION_ID, USER_ID);
-      const query = (vi.mocked(sql).mock.calls[0][0] as readonly string[]).join('');
+      const query = (sqlMock.mock.calls[0][0] as readonly string[]).join('');
       expect(query).toContain('revoked_at is null');
       expect(query).toContain('expires_at > now()');
     });
@@ -188,26 +188,26 @@ describe('sessions db queries', () => {
 
   describe('revokeAllSessionsForUser', () => {
     it('returns the number of sessions revoked', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([{ id: 's1' }, { id: 's2' }, { id: 's3' }] as never);
+      sqlMock.mockResolvedValueOnce([{ id: 's1' }, { id: 's2' }, { id: 's3' }] as never);
       await expect(revokeAllSessionsForUser(USER_ID)).resolves.toBe(3);
     });
 
     it('returns 0 when the user has no active sessions', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      sqlMock.mockResolvedValueOnce([] as never);
       await expect(revokeAllSessionsForUser(USER_ID)).resolves.toBe(0);
     });
 
     it('passes userId to the query', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      sqlMock.mockResolvedValueOnce([] as never);
       await revokeAllSessionsForUser(USER_ID);
-      const args = vi.mocked(sql).mock.calls[0];
+      const args = sqlMock.mock.calls[0];
       expect(args).toEqual(expect.arrayContaining([USER_ID]));
     });
 
     it('query scopes to devices the user owns', async () => {
-      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      sqlMock.mockResolvedValueOnce([] as never);
       await revokeAllSessionsForUser(USER_ID);
-      const query = vi.mocked(sql).mock.calls[0][0] as readonly string[];
+      const query = sqlMock.mock.calls[0][0] as readonly string[];
       const joined = query.join('');
       expect(joined).toContain('revoked_at is null');
       expect(joined).toContain('select id from devices');

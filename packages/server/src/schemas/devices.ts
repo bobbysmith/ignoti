@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { VALIDATION } from '../constants.js';
 
 export const revokeDeviceParams = z.object({
-  id: z.string().uuid(),
+  id: z.uuid(),
 });
 
 export const revokeDeviceBody = z.object({

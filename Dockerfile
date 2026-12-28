@@ -1,7 +1,8 @@
-FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS base
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable
+# Node 25+ images no longer ship corepack. It checks the pnpm hash in packageManager.
+RUN npm install -g corepack@0.37.0 && corepack enable
 
 FROM base AS builder
 WORKDIR /build
@@ -20,7 +21,7 @@ RUN pnpm --filter @ignoti/server build
 
 RUN pnpm --filter @ignoti/server deploy --prod --legacy /app
 
-FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS runner
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runner
 WORKDIR /app
 
 RUN addgroup -S ignoti && adduser -S ignoti -G ignoti

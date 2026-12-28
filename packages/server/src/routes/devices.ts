@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import { config } from '../config.js';
 import { ERROR_CODES, RATE_LIMITS, ROUTES } from '../constants.js';
 import {
@@ -52,13 +53,13 @@ export async function registerDeviceRoutes(app: FastifyInstance) {
     async (req, reply) => {
       const parsedParams = revokeDeviceParams.safeParse(req.params);
       if (!parsedParams.success) {
-        return sendError(reply, 400, ERROR_CODES.INVALID_INPUT, parsedParams.error.flatten());
+        return sendError(reply, 400, ERROR_CODES.INVALID_INPUT, z.flattenError(parsedParams.error));
       }
       const { id: deviceId } = parsedParams.data;
 
       const parsedBody = revokeDeviceBody.safeParse(req.body);
       if (!parsedBody.success) {
-        return sendError(reply, 400, ERROR_CODES.INVALID_INPUT, parsedBody.error.flatten());
+        return sendError(reply, 400, ERROR_CODES.INVALID_INPUT, z.flattenError(parsedBody.error));
       }
       const { rootSignature } = parsedBody.data;
 

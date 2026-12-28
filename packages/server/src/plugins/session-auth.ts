@@ -38,8 +38,7 @@ export interface SessionVerifyInput {
 }
 
 export type SessionVerifyResult =
-  | { ok: true; context: SessionContext }
-  | { ok: false; code: ServerErrorCode };
+  { ok: true; context: SessionContext } | { ok: false; code: ServerErrorCode };
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -47,7 +46,7 @@ declare module 'fastify' {
   }
 }
 
-const uuidSchema = z.string().uuid();
+const uuidSchema = z.uuid();
 
 export function registerSessionAuthPlugin(app: FastifyInstance): void {
   app.decorateRequest('sessionContext', null);

@@ -162,21 +162,17 @@ describe('sessions', () => {
     });
 
     describe('body validation', () => {
-      it.each([
-        'method',
-        'url',
-        'authorization',
-        'nonce',
-        'timestamp',
-        'signature',
-      ])('returns 400 INVALID_INPUT when %s is missing', async field => {
-        const body = makeVerifyBody();
-        delete body[field as keyof typeof body];
-        const res = await postVerify(body);
-        expect(res.statusCode).toBe(400);
-        expect(res.json()).toMatchObject({ error: ERROR_CODES.INVALID_INPUT });
-        expect(verifySessionAuth).not.toHaveBeenCalled();
-      });
+      it.each(['method', 'url', 'authorization', 'nonce', 'timestamp', 'signature'])(
+        'returns 400 INVALID_INPUT when %s is missing',
+        async field => {
+          const body = makeVerifyBody();
+          delete body[field as keyof typeof body];
+          const res = await postVerify(body);
+          expect(res.statusCode).toBe(400);
+          expect(res.json()).toMatchObject({ error: ERROR_CODES.INVALID_INPUT });
+          expect(verifySessionAuth).not.toHaveBeenCalled();
+        }
+      );
 
       it('returns 400 INVALID_INPUT when a field is empty', async () => {
         const res = await postVerify(makeVerifyBody({ signature: '' }));

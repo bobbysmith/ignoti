@@ -11,20 +11,20 @@
   },
   "dependencies": {
     "@ignoti/sdk": "workspace:*",
-    "highlight.js": "^11.11.1",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
+    "highlight.js": "^11.13.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
-    "react-router-dom": "^7.15.0",
+    "react-router-dom": "^7.18.8",
     "rehype-highlight": "^7.0.2",
     "remark-gfm": "^4.0.1",
-    "terminal.css": "^0.7.4"
+    "terminal.css": "^0.7.5"
   },
   "devDependencies": {
-    "@types/react": "^19.1.6",
-    "@types/react-dom": "^19.1.5",
-    "@vitejs/plugin-react": "^4.5.2",
-    "typescript": "^5.8.3",
-    "vite": "^7.1.5"
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6"
   }
 }
