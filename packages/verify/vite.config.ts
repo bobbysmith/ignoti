@@ -16,5 +16,5 @@ export default defineConfig({
       fileName: 'index',
     },
   },
-  plugins: [dts({ rollupTypes: true, bundledPackages: ['@ignoti/shared'] })],
+  plugins: [dts({ bundleTypes: { bundledPackages: ['@ignoti/shared'] } })],
 });

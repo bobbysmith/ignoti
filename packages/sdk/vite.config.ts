@@ -20,7 +20,7 @@ export default defineConfig({
     },
     rollupOptions: {},
   },
-  plugins: [dts({ rollupTypes: true })],
+  plugins: [dts({ bundleTypes: true })],
   test: {
     coverage: {
       provider: 'v8',
