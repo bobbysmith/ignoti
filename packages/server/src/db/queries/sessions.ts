@@ -23,18 +23,34 @@ interface SessionListRow {
   expires_at: Date;
 }
 
-interface SessionRow {
+interface InsertedSessionRow {
   id: string;
   expires_at: Date;
+  user_id: string;
 }
 
-export async function insertSession(params: InsertSessionParams): Promise<SessionRow> {
-  const [session] = await sql<SessionRow[]>`
-    insert into sessions (device_id, session_public_key, expires_at)
-    values (${params.deviceId}, ${params.sessionPublicKey}, ${params.expiresAt})
-    returning id, expires_at
+/**
+ * Creates a session only while its device is unrevoked. `for share` conflicts
+ * with the row lock revokeDeviceWithSessions takes, so a concurrent revocation
+ * either stops this insert or waits for it and then revokes the new session.
+ * Returns undefined when the device is revoked or missing.
+ */
+export async function insertSession(
+  params: InsertSessionParams
+): Promise<InsertedSessionRow | undefined> {
+  const [session] = await sql<InsertedSessionRow[]>`
+    with device as (
+      select id, user_id from devices
+      where id = ${params.deviceId} and revoked_at is null
+      for share
+    ),
+    inserted as (
+      insert into sessions (device_id, session_public_key, expires_at)
+      select id, ${params.sessionPublicKey}, ${params.expiresAt} from device
+      returning id, expires_at
+    )
+    select inserted.id, inserted.expires_at, device.user_id from inserted, device
   `;
-  if (!session) throw new Error('insertSession returned no row');
   return session;
 }
 

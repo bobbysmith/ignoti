@@ -38,10 +38,12 @@ async function signRootJWS(
     x: keyPair.publicKeyB64,
   };
   const key = await importJWK(jwk, 'EdDSA');
-  return new SignJWT(claims)
+  const { audience, ...rest } = claims;
+  const jwt = new SignJWT(rest)
     .setProtectedHeader({ alg: 'EdDSA', typ: ROOT_BINDING_TYP, ...headerOverrides })
-    .setIssuedAt()
-    .sign(key);
+    .setIssuedAt();
+  if (typeof audience === 'string') jwt.setAudience(audience);
+  return jwt.sign(key);
 }
 
 function tamperSignature(jws: string): string {
@@ -52,12 +54,17 @@ function tamperSignature(jws: string): string {
   return parts.join('.');
 }
 
+const AUDIENCE = 'https://auth.example.com';
+
 const VALID_CLAIMS = {
   purpose: 'register-device' as const,
   userId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
   credentialId: 'test-credential-id',
   challenge: 'test-challenge-value',
+  audience: AUDIENCE,
 };
+
+const { audience: _audience, ...SIGNED_CLAIMS } = VALID_CLAIMS;
 
 let keypair: KeyPairBytes;
 let otherKeypair: KeyPairBytes;
@@ -178,8 +185,9 @@ describe('verifyDeviceBindingJWS', () => {
         x: keypair.publicKeyB64,
       };
       const key = await importJWK(jwk, 'EdDSA');
-      const jws = await new SignJWT(VALID_CLAIMS)
+      const jws = await new SignJWT(SIGNED_CLAIMS)
         .setProtectedHeader({ alg: 'EdDSA', typ: ROOT_BINDING_TYP })
+        .setAudience(AUDIENCE)
         .sign(key);
       await expect(
         verifyDeviceBindingJWS(jws, keypair.publicKeyB64, VALID_CLAIMS)
@@ -195,10 +203,30 @@ describe('verifyDeviceBindingJWS', () => {
       };
       const key = await importJWK(jwk, 'EdDSA');
       const expiredIat = Math.floor(Date.now() / 1000) - ROOT_JWS_MAX_AGE_SECONDS - 1;
-      const jws = await new SignJWT(VALID_CLAIMS)
+      const jws = await new SignJWT(SIGNED_CLAIMS)
         .setProtectedHeader({ alg: 'EdDSA', typ: ROOT_BINDING_TYP })
+        .setAudience(AUDIENCE)
         .setIssuedAt(expiredIat)
         .sign(key);
+      await expect(
+        verifyDeviceBindingJWS(jws, keypair.publicKeyB64, VALID_CLAIMS)
+      ).rejects.toThrow();
+    });
+  });
+
+  describe('audience', () => {
+    it('throws when aud is missing', async () => {
+      const jws = await signRootJWS(SIGNED_CLAIMS, keypair);
+      await expect(
+        verifyDeviceBindingJWS(jws, keypair.publicKeyB64, VALID_CLAIMS)
+      ).rejects.toThrow();
+    });
+
+    it('throws when aud names another server', async () => {
+      const jws = await signRootJWS(
+        { ...VALID_CLAIMS, audience: 'https://other.example' },
+        keypair
+      );
       await expect(
         verifyDeviceBindingJWS(jws, keypair.publicKeyB64, VALID_CLAIMS)
       ).rejects.toThrow();

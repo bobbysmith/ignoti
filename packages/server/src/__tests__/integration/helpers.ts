@@ -45,6 +45,7 @@ export async function signDeviceBindingJWS(
 ): Promise<string> {
   return new SignJWT(claims as Record<string, unknown>)
     .setProtectedHeader({ alg: 'EdDSA', typ: ROOT_BINDING_TYP })
+    .setAudience(config.PUBLIC_URL)
     .setIssuedAt()
     .setExpirationTime('5m')
     .sign(privateKey);

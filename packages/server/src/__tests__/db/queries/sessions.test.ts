@@ -28,15 +28,23 @@ describe('sessions db queries', () => {
       expiresAt: new Date('2026-12-01T00:00:00Z'),
     };
 
-    it('returns { id, expires_at } when INSERT succeeds', async () => {
-      const row = { id: SESSION_ID, expires_at: params.expiresAt };
+    it('returns { id, expires_at, user_id } when INSERT succeeds', async () => {
+      const row = { id: SESSION_ID, expires_at: params.expiresAt, user_id: USER_ID };
       vi.mocked(sql).mockResolvedValueOnce([row] as never);
       await expect(insertSession(params)).resolves.toEqual(row);
     });
 
-    it('throws "insertSession returned no row" when INSERT returns empty array', async () => {
+    it('returns undefined when the device is revoked or missing', async () => {
       vi.mocked(sql).mockResolvedValueOnce([] as never);
-      await expect(insertSession(params)).rejects.toThrow('insertSession returned no row');
+      await expect(insertSession(params)).resolves.toBeUndefined();
+    });
+
+    it('locks the device row and only inserts for an unrevoked device', async () => {
+      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      await insertSession(params);
+      const query = (vi.mocked(sql).mock.calls[0][0] as unknown as string[]).join('?');
+      expect(query).toMatch(/revoked_at is null/);
+      expect(query).toMatch(/for share/);
     });
 
     it('executes INSERT with deviceId, sessionPublicKey, and expiresAt', async () => {

@@ -131,6 +131,19 @@ describe('session auth', () => {
       vi.mocked(storeNonce).mockResolvedValue(true);
     });
 
+    it('returns 401 INVALID_SESSION_SIGNATURE for an absolute-form request target', async () => {
+      const reply = makeMockReply();
+      await requireSession(
+        mockSessionRequest({}, 'https://other.example/api/sessions'),
+        reply as never
+      );
+      expect(reply.code).toHaveBeenCalledWith(401);
+      expect(reply.send).toHaveBeenCalledWith(
+        expect.objectContaining({ error: ERROR_CODES.INVALID_SESSION_SIGNATURE })
+      );
+      expect(getSessionWithUser).not.toHaveBeenCalled();
+    });
+
     describe('header presence', () => {
       it('returns 401 MISSING_SESSION_HEADERS when all headers are absent', async () => {
         const reply = makeMockReply();

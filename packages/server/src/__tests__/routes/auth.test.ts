@@ -18,7 +18,7 @@ import {
   insertRecoverChallenge,
   insertRegisterChallenge,
 } from '../../db/queries/challenges.js';
-import { getDeviceByCredentialId, getDeviceById, insertDevice } from '../../db/queries/devices.js';
+import { getDeviceByCredentialId, insertDevice } from '../../db/queries/devices.js';
 import { incrementSignCountWithChallenge } from '../../db/queries/login.js';
 import { insertSession } from '../../db/queries/sessions.js';
 import { getUserById, getUserByRootPublicKey, upsertUser } from '../../db/queries/users.js';
@@ -32,6 +32,7 @@ vi.mock('../../config.js', () => ({
     RP_ID: 'localhost',
     RP_NAME: 'Ignoti',
     RP_ORIGIN: ['http://localhost:5173'],
+    PUBLIC_URL: 'http://localhost:8787',
     CHALLENGE_TTL_SECONDS: 300,
     SESSION_TTL_SECONDS: 86400,
     LOG_LEVEL: 'silent',
@@ -122,7 +123,11 @@ function makeAuthVerification() {
 }
 
 function makeSession() {
-  return { id: 'session-id-1234', expires_at: new Date(Date.now() + 86_400_000) };
+  return {
+    id: 'session-id-1234',
+    expires_at: new Date(Date.now() + 86_400_000),
+    user_id: VALID_USER_ID,
+  };
 }
 
 let app: FastifyInstance;
@@ -418,6 +423,15 @@ describe('auth', () => {
           expect.anything(),
           expect.anything(),
           expect.objectContaining({ purpose: 'register-device' })
+        );
+      });
+
+      it('passes PUBLIC_URL as the audience to verifyDeviceBindingJWS', async () => {
+        await registerDevice();
+        expect(verifyDeviceBindingJWS).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.anything(),
+          expect.objectContaining({ audience: 'http://localhost:8787' })
         );
       });
 
@@ -867,8 +881,8 @@ describe('auth', () => {
         vi.mocked(consumeSessionChallenge).mockResolvedValue({ device_id: VALID_DEVICE_ID });
       });
 
-      it('returns 400 DEVICE_NOT_FOUND when getDeviceById returns undefined', async () => {
-        vi.mocked(getDeviceById).mockResolvedValue(undefined);
+      it('returns 400 DEVICE_NOT_FOUND when insertSession finds no unrevoked device', async () => {
+        vi.mocked(insertSession).mockResolvedValue(undefined);
         const res = await postSession();
         expect(res.statusCode).toBe(400);
         expect(res.json()).toMatchObject({ error: ERROR_CODES.DEVICE_NOT_FOUND });
@@ -882,10 +896,6 @@ describe('auth', () => {
           payload: { sessionChallenge: VALID_SESSION_CHALLENGE },
         } as never);
         vi.mocked(consumeSessionChallenge).mockResolvedValue({ device_id: VALID_DEVICE_ID });
-        vi.mocked(getDeviceById).mockResolvedValue({
-          user_id: VALID_USER_ID,
-          credential_id: VALID_CREDENTIAL_ID,
-        });
         vi.mocked(insertSession).mockResolvedValue(makeSession());
       });
 

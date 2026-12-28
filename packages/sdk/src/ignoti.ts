@@ -250,7 +250,8 @@ export class Ignoti {
         challenge: challengeB64Url,
         attestationHash: await sha256Base64Url(passkeyResponse.response.attestationObject),
       },
-      rootKeySet.signing.privateKey
+      rootKeySet.signing.privateKey,
+      this.backendUrl
     );
 
     const deviceResponse = await this.apiClient.auth.registerDevice({
@@ -355,7 +356,8 @@ export class Ignoti {
         challenge: challengeB64Url,
         attestationHash: await sha256Base64Url(passkeyResponse.response.attestationObject),
       },
-      rootKeySet.signing.privateKey
+      rootKeySet.signing.privateKey,
+      this.backendUrl
     );
 
     const deviceResponse = await this.apiClient.auth.registerDevice({
@@ -474,7 +476,8 @@ export class Ignoti {
     const rootKeySet = await deriveRootKeysFromMnemonic(mnemonic);
     const rootSignature = await signDeviceBindingJWS(
       { purpose: 'revoke-device', userId, credentialId, challenge: deviceId },
-      rootKeySet.signing.privateKey
+      rootKeySet.signing.privateKey,
+      this.backendUrl
     );
     await this.apiClient.devices.revokeDevice(deviceId, rootSignature);
 

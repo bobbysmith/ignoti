@@ -281,7 +281,8 @@ describe('Ignoti', () => {
 
       expect(mockSignDeviceBindingJWS).toHaveBeenCalledWith(
         expect.objectContaining({ purpose: 'register-device', attestationHash: 'sha256(ao)' }),
-        expect.anything()
+        expect.anything(),
+        'http://localhost'
       );
       expect(mockRegisterDevice).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -553,7 +554,8 @@ describe('Ignoti', () => {
           credentialId: 'cred-id',
           challenge: DEVICE_1,
         },
-        expect.anything()
+        expect.anything(),
+        'http://localhost'
       );
     });
 
@@ -738,7 +740,8 @@ describe('Ignoti', () => {
       expect(result.deviceId).toBe(DEVICE_2);
       expect(mockSignDeviceBindingJWS).toHaveBeenCalledWith(
         expect.objectContaining({ purpose: 'recover-device', attestationHash: 'sha256(ao)' }),
-        expect.anything()
+        expect.anything(),
+        'http://localhost'
       );
     });
 

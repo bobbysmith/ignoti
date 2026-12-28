@@ -65,6 +65,13 @@ describe('login db queries', () => {
       expect(firstQuery.join('')).toContain('sign_count <');
     });
 
+    it('skips revoked devices', async () => {
+      vi.mocked(sql).mockResolvedValueOnce([] as never);
+      await incrementSignCountWithChallenge(DEVICE_ID, NEW_COUNTER, CHALLENGE_VALUE, EXPIRES_AT);
+      const firstQuery = vi.mocked(sql).mock.calls[0][0] as readonly string[];
+      expect(firstQuery.join('')).toContain('revoked_at is null');
+    });
+
     it('inserts the session challenge as the second query', async () => {
       vi.mocked(sql).mockResolvedValueOnce([{ id: DEVICE_ID }] as never);
       vi.mocked(sql).mockResolvedValueOnce([] as never);

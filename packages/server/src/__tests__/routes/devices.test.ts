@@ -18,6 +18,7 @@ vi.mock('../../config.js', () => ({
     RP_ID: 'localhost',
     RP_NAME: 'Ignoti',
     RP_ORIGIN: ['http://localhost:5173'],
+    PUBLIC_URL: 'http://localhost:8787',
     CHALLENGE_TTL_SECONDS: 300,
     SESSION_TTL_SECONDS: 86400,
     LOG_LEVEL: 'silent',
@@ -271,6 +272,19 @@ describe('devices', () => {
           expect.anything(),
           expect.anything(),
           expect.objectContaining({ challenge: DEVICE_ID })
+        );
+      });
+
+      it('passes PUBLIC_URL as the audience to verifyDeviceBindingJWS', async () => {
+        vi.mocked(getDeviceById).mockResolvedValue(makeDeviceWithUser());
+        vi.mocked(getUserById).mockResolvedValue(makeUser());
+        vi.mocked(verifyDeviceBindingJWS).mockResolvedValue(undefined as never);
+        vi.mocked(revokeDeviceWithSessions).mockResolvedValue(undefined);
+        await deleteDevice();
+        expect(verifyDeviceBindingJWS).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.anything(),
+          expect.objectContaining({ audience: 'http://localhost:8787' })
         );
       });
 

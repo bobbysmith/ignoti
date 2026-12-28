@@ -22,7 +22,7 @@ import {
   insertRecoverChallenge,
   insertRegisterChallenge,
 } from '../db/queries/challenges.js';
-import { getDeviceByCredentialId, getDeviceById, insertDevice } from '../db/queries/devices.js';
+import { getDeviceByCredentialId, insertDevice } from '../db/queries/devices.js';
 import { incrementSignCountWithChallenge } from '../db/queries/login.js';
 import { insertSession } from '../db/queries/sessions.js';
 import { getUserById, getUserByRootPublicKey, upsertUser } from '../db/queries/users.js';
@@ -132,6 +132,7 @@ export async function registerAuthRoutes(app: FastifyInstance) {
           userId,
           credentialId: registrationResponse.id,
           challenge: expectedChallenge,
+          audience: config.PUBLIC_URL,
           attestationHash: createHash('sha256')
             .update(registrationResponse.response.attestationObject)
             .digest('base64url'),
@@ -336,22 +337,20 @@ export async function registerAuthRoutes(app: FastifyInstance) {
         return sendError(reply, 400, ERROR_CODES.INVALID_OR_EXPIRED_SESSION_CHALLENGE);
       }
 
-      const device = await getDeviceById(challenge.device_id);
-      if (!device) {
-        return sendError(reply, 400, ERROR_CODES.DEVICE_NOT_FOUND);
-      }
-
       const expiresAt = new Date(Date.now() + config.SESSION_TTL_SECONDS * 1000);
       const session = await insertSession({
         deviceId: challenge.device_id,
         sessionPublicKey: verified.sessionPublicKey,
         expiresAt,
       });
+      if (!session) {
+        return sendError(reply, 400, ERROR_CODES.DEVICE_NOT_FOUND);
+      }
 
       return reply.send({
         sessionId: session.id,
         expiresAt: session.expires_at.getTime(),
-        userId: device.user_id,
+        userId: session.user_id,
       });
     }
   );

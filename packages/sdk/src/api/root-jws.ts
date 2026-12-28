@@ -24,12 +24,15 @@ export interface DeviceBindingClaims {
   attestationHash?: string;
 }
 
+/** `audience` is the Ignoti server's base URL, which the server checks against PUBLIC_URL. */
 export async function signDeviceBindingJWS(
   claims: DeviceBindingClaims,
-  rootPrivateKey: CryptoKey
+  rootPrivateKey: CryptoKey,
+  audience: string
 ): Promise<string> {
   return new SignJWT({ ...claims })
     .setProtectedHeader({ alg: 'EdDSA', typ: ROOT_BINDING_TYP })
+    .setAudience(audience)
     .setIssuedAt()
     .setExpirationTime(`${ROOT_JWS_MAX_AGE_SECONDS}s`)
     .sign(rootPrivateKey);

@@ -542,6 +542,42 @@ describe('Integration: auth happy paths', () => {
       const res = await getCurrentSession(app, sessionId, sessionPrivate);
       expect(res.statusCode).toBe(401);
     });
+
+    it('creates no session when the device is revoked between login and session', async () => {
+      const { deviceId } = await registerAndLogin(app);
+
+      const challengeRes = await app.inject({ method: 'POST', url: '/api/auth/challenge' });
+      const { options } = challengeRes.json<{ options: { challenge: string } }>();
+      vi.mocked(verifyAuthenticationResponse).mockResolvedValueOnce({
+        verified: true,
+        authenticationInfo: { credentialID: CRED_ID, newCounter: 2 },
+      } as never);
+      const loginRes = await app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        payload: { assertion: makeAssertionResponse(CRED_ID, options.challenge) },
+      });
+      const { sessionChallenge } = loginRes.json<{ sessionChallenge: string }>();
+
+      await revokeDeviceOnly(deviceId);
+
+      const { privateKey, publicKey } = await generateSessionKeypair();
+      const sessionRes = await app.inject({
+        method: 'POST',
+        url: '/api/auth/session',
+        payload: {
+          sessionBinding: await signSessionBindingJWS(sessionChallenge, privateKey, publicKey),
+        },
+      });
+      expect(sessionRes.statusCode).toBe(400);
+      expect(sessionRes.json()).toMatchObject({ error: 'device_not_found' });
+
+      const [{ count }] = await sql<{ count: number }[]>`
+        select count(*)::int as count from sessions
+        where device_id = ${deviceId} and revoked_at is null
+      `;
+      expect(count).toBe(1);
+    });
   });
 
   describe('concurrent registration of one root key', () => {

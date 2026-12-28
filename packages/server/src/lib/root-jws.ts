@@ -6,6 +6,8 @@ export interface ExpectedClaims {
   userId: string;
   credentialId: string;
   challenge: string;
+  /** The server's PUBLIC_URL, which the SDK signs as `aud`. */
+  audience: string;
   /**
    * base64url SHA-256 of the submitted `attestationObject` string. Required
    * for register-device and recover-device; must be absent for revoke-device.
@@ -38,6 +40,7 @@ export async function verifyDeviceBindingJWS(
     algorithms: ['EdDSA'],
     typ: ROOT_BINDING_TYP,
     maxTokenAge: ROOT_JWS_MAX_AGE_SECONDS,
+    audience: expected.audience,
   });
 
   if (

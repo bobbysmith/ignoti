@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { config } from '../config.js';
 import { ERROR_CODES, RATE_LIMITS, ROUTES } from '../constants.js';
 import {
   getDeviceById,
@@ -77,6 +78,7 @@ export async function registerDeviceRoutes(app: FastifyInstance) {
           userId: device.user_id,
           credentialId: device.credential_id,
           challenge: deviceId,
+          audience: config.PUBLIC_URL,
         });
       } catch (err) {
         req.log.warn({ reason: errSummary(err) }, 'root signature verification failed');

@@ -174,6 +174,12 @@ export async function verifySessionAuth(
  * `req.sessionContext`. Use as a `preHandler` on protected routes.
  */
 export async function requireSession(req: FastifyRequest, reply: FastifyReply): Promise<void> {
+  // An absolute-form target (`GET https://other.example/x HTTP/1.1`) is not a
+  // path under PUBLIC_URL.
+  if (!req.url.startsWith('/')) {
+    return sendError(reply, 401, ERROR_CODES.INVALID_SESSION_SIGNATURE);
+  }
+
   const result = await verifySessionAuth(
     {
       authorization: req.headers[AUTH_HEADERS.AUTHORIZATION],
