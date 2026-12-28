@@ -64,20 +64,19 @@ describe('IgnotiVerifier', () => {
       expect(() => makeVerifier({ serverUrl: 'not a url' })).toThrow(IgnotiVerifyError);
     });
 
-    it.each([
-      'http://ignoti.internal:8787',
-      'ftp://ignoti.internal',
-    ])('rejects the non-https serverUrl %s', serverUrl => {
-      expect(() => makeVerifier({ serverUrl })).toThrow('serverUrl must use https');
-    });
+    it.each(['http://ignoti.internal:8787', 'ftp://ignoti.internal'])(
+      'rejects the non-https serverUrl %s',
+      serverUrl => {
+        expect(() => makeVerifier({ serverUrl })).toThrow('serverUrl must use https');
+      }
+    );
 
-    it.each([
-      'http://localhost:8787',
-      'http://127.0.0.1:8787',
-      'http://[::1]:8787',
-    ])('accepts the loopback http serverUrl %s', serverUrl => {
-      expect(() => makeVerifier({ serverUrl })).not.toThrow();
-    });
+    it.each(['http://localhost:8787', 'http://127.0.0.1:8787', 'http://[::1]:8787'])(
+      'accepts the loopback http serverUrl %s',
+      serverUrl => {
+        expect(() => makeVerifier({ serverUrl })).not.toThrow();
+      }
+    );
 
     it('accepts a non-loopback http serverUrl with allowInsecureHttp', () => {
       expect(() =>
@@ -239,21 +238,19 @@ describe('IgnotiVerifier', () => {
       expect(result).toEqual({ valid: false, error: SERVER_ERROR_CODES.SESSION_NOT_FOUND });
     });
 
-    it.each([
-      'authorization',
-      'x-ignoti-nonce',
-      'x-ignoti-timestamp',
-      'x-ignoti-signature',
-    ])('short-circuits with missing_session_headers when %s is absent, without a network call', async header => {
-      const headers = makeHeaders();
-      delete headers[header];
-      const result = await makeVerifier().verify({ method: 'GET', url: '/x', headers });
-      expect(result).toEqual({
-        valid: false,
-        error: SERVER_ERROR_CODES.MISSING_SESSION_HEADERS,
-      });
-      expect(fetchMock).not.toHaveBeenCalled();
-    });
+    it.each(['authorization', 'x-ignoti-nonce', 'x-ignoti-timestamp', 'x-ignoti-signature'])(
+      'short-circuits with missing_session_headers when %s is absent, without a network call',
+      async header => {
+        const headers = makeHeaders();
+        delete headers[header];
+        const result = await makeVerifier().verify({ method: 'GET', url: '/x', headers });
+        expect(result).toEqual({
+          valid: false,
+          error: SERVER_ERROR_CODES.MISSING_SESSION_HEADERS,
+        });
+        expect(fetchMock).not.toHaveBeenCalled();
+      }
+    );
 
     it('treats a multi-value (array) header as missing', async () => {
       const headers = makeHeaders({ 'x-ignoti-nonce': ['a', 'b'] });

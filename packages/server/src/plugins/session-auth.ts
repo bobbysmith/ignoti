@@ -38,8 +38,7 @@ export interface SessionVerifyInput {
 }
 
 export type SessionVerifyResult =
-  | { ok: true; context: SessionContext }
-  | { ok: false; code: ServerErrorCode };
+  { ok: true; context: SessionContext } | { ok: false; code: ServerErrorCode };
 
 declare module 'fastify' {
   interface FastifyRequest {

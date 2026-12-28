@@ -41,8 +41,7 @@ export interface IgnotiSession {
 }
 
 export type VerifyResult =
-  | ({ valid: true } & IgnotiSession)
-  | { valid: false; error: ServerErrorCode };
+  ({ valid: true } & IgnotiSession) | { valid: false; error: ServerErrorCode };
 
 // The request being authenticated. `ignoti` is set after verification succeeds.
 export interface AuthRequest {

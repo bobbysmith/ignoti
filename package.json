@@ -19,7 +19,7 @@
     "check": "pnpm lint && pnpm typecheck && pnpm test"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.0.0",
-    "typescript": "^5.8.3"
+    "@biomejs/biome": "^2.6.12",
+    "typescript": "^5.9.3"
   }
 }

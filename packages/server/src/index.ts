@@ -9,6 +9,7 @@ import { runGc } from './db/queries/gc.js';
 import { registerErrorHandler } from './helpers/response.js';
 import { errDetail, reqLogSerializer } from './lib/logging.js';
 import { rateLimitKey } from './lib/rate-limit-key.js';
+import { trustProxyOption } from './lib/trust-proxy.js';
 import { registerSessionAuthPlugin } from './plugins/session-auth.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerDeviceRoutes } from './routes/devices.js';
@@ -22,7 +23,7 @@ export async function buildServer() {
     // limiting. Defaults to none (socket address); see TRUST_PROXY in config.ts. Trusting
     // more hops than you actually run lets clients spoof their IP by prepending
     // fake XFF entries; trusting too few collapses everyone into one bucket.
-    trustProxy: config.TRUST_PROXY,
+    trustProxy: trustProxyOption(config.TRUST_PROXY),
   });
 
   await app.register(cors, {

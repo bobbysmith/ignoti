@@ -19,20 +19,20 @@
     "db:migrate:ci": "tsx src/db/migrate.ts"
   },
   "dependencies": {
-    "@fastify/cors": "^10.0.1",
-    "@fastify/rate-limit": "^10.1.1",
+    "@fastify/cors": "^10.1.0",
+    "@fastify/rate-limit": "^10.3.0",
     "@ignoti/shared": "workspace:*",
     "@simplewebauthn/server": "^11.0.0",
-    "fastify": "^5.1.0",
-    "jose": "^6.2.2",
-    "postgres": "^3.4.5",
-    "zod": "^3.23.8"
+    "fastify": "^5.12.10",
+    "jose": "^6.3.1",
+    "postgres": "^3.4.12",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
-    "@types/node": "^24.1.0",
-    "@vitest/coverage-v8": "^3.2.4",
-    "tsx": "^4.19.2",
-    "typescript": "^5.8.3",
-    "vitest": "^3.2.4"
+    "@types/node": "^24.19.5",
+    "@vitest/coverage-v8": "^3.2.7",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
   }
 }

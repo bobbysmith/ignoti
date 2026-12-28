@@ -559,17 +559,19 @@ describe('Ignoti', () => {
       );
     });
 
-    it.each([
-      'x/..',
-      `${DEVICE_1} `,
-    ])('rejects the non-UUID deviceId %j before signing', async deviceId => {
-      const g = initializedSdk();
-      await expect(g.revokeDevice(deviceId, MNEMONIC, 'user-1', 'cred-id')).rejects.toMatchObject({
-        code: ErrorCodes.INVALID_INPUT,
-      });
-      expect(mockDeriveRootKeys).not.toHaveBeenCalled();
-      expect(mockRevokeDevice).not.toHaveBeenCalled();
-    });
+    it.each(['x/..', `${DEVICE_1} `])(
+      'rejects the non-UUID deviceId %j before signing',
+      async deviceId => {
+        const g = initializedSdk();
+        await expect(g.revokeDevice(deviceId, MNEMONIC, 'user-1', 'cred-id')).rejects.toMatchObject(
+          {
+            code: ErrorCodes.INVALID_INPUT,
+          }
+        );
+        expect(mockDeriveRootKeys).not.toHaveBeenCalled();
+        expect(mockRevokeDevice).not.toHaveBeenCalled();
+      }
+    );
 
     it('calls revokeDevice API with correct deviceId and root signature', async () => {
       const g = initializedSdk();
@@ -655,16 +657,16 @@ describe('Ignoti', () => {
       await expect(g.revokeSession(OTHER_SESSION)).rejects.toThrow(IgnotiError);
     });
 
-    it.each([
-      'x/..',
-      `${OTHER_SESSION} `,
-    ])('rejects the non-UUID targetSessionId %j before signing', async target => {
-      const { g } = await withSession();
-      await expect(g.revokeSession(target)).rejects.toMatchObject({
-        code: ErrorCodes.INVALID_INPUT,
-      });
-      expect(mockRevokeSession).not.toHaveBeenCalled();
-    });
+    it.each(['x/..', `${OTHER_SESSION} `])(
+      'rejects the non-UUID targetSessionId %j before signing',
+      async target => {
+        const { g } = await withSession();
+        await expect(g.revokeSession(target)).rejects.toMatchObject({
+          code: ErrorCodes.INVALID_INPUT,
+        });
+        expect(mockRevokeSession).not.toHaveBeenCalled();
+      }
+    );
 
     it('revokes another session without clearing local session', async () => {
       const { g, sessionId } = await withSession();

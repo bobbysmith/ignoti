@@ -149,17 +149,16 @@ describe('SessionsApiClient', () => {
       ).rejects.toThrow();
     });
 
-    it.each([
-      'x/..',
-      `${TARGET_SESSION_ID} `,
-      'a'.repeat(VALIDATION.MAX_SESSION_TOKEN_LENGTH + 1),
-    ])('throws when targetSessionId %j is not a UUID', async target => {
-      const { client, makeRequest } = makeClient();
-      await expect(client.revokeSession(target, SESSION_ID, IAT, SIGNATURE, JTI)).rejects.toThrow(
-        'targetSessionId must be a UUID'
-      );
-      expect(makeRequest).not.toHaveBeenCalled();
-    });
+    it.each(['x/..', `${TARGET_SESSION_ID} `, 'a'.repeat(VALIDATION.MAX_SESSION_TOKEN_LENGTH + 1)])(
+      'throws when targetSessionId %j is not a UUID',
+      async target => {
+        const { client, makeRequest } = makeClient();
+        await expect(client.revokeSession(target, SESSION_ID, IAT, SIGNATURE, JTI)).rejects.toThrow(
+          'targetSessionId must be a UUID'
+        );
+        expect(makeRequest).not.toHaveBeenCalled();
+      }
+    );
 
     it('throws when currentSessionId exceeds MAX_SESSION_TOKEN_LENGTH', async () => {
       const { client } = makeClient();
