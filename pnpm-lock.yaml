@@ -85,9 +85,6 @@ importers:
 
   packages/sdk:
     dependencies:
-      '@ignoti/shared':
-        specifier: workspace:*
-        version: link:../shared
       '@noble/curves':
         specifier: ^2.2.0
         version: 2.2.0
@@ -101,6 +98,9 @@ importers:
         specifier: ^6.2.2
         version: 6.2.2
     devDependencies:
+      '@ignoti/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@types/node':
         specifier: ^24.1.0
         version: 24.12.2
@@ -170,17 +170,22 @@ importers:
         version: 3.2.4(@types/debug@4.1.13)(@types/node@24.12.2)(tsx@4.21.0)
 
   packages/verify:
-    dependencies:
+    devDependencies:
       '@ignoti/shared':
         specifier: workspace:*
         version: link:../shared
-    devDependencies:
       '@vitest/coverage-v8':
         specifier: ^3.2.4
         version: 3.2.4(vitest@3.2.4(@types/debug@4.1.13)(@types/node@24.12.2)(tsx@4.21.0))
       typescript:
         specifier: ^5.8.3
         version: 5.9.3
+      vite:
+        specifier: ^7.1.5
+        version: 7.3.2(@types/node@24.12.2)(tsx@4.21.0)
+      vite-plugin-dts:
+        specifier: ^4.5.4
+        version: 4.5.4(@types/node@24.12.2)(rollup@4.60.2)(typescript@5.9.3)(vite@7.3.2(@types/node@24.12.2)(tsx@4.21.0))
       vitest:
         specifier: ^3.2.4
         version: 3.2.4(@types/debug@4.1.13)(@types/node@24.12.2)(tsx@4.21.0)

@@ -18,7 +18,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "vite build",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
@@ -33,12 +33,12 @@
     "ignoti"
   ],
   "license": "MIT",
-  "dependencies": {
-    "@ignoti/shared": "workspace:*"
-  },
   "devDependencies": {
+    "@ignoti/shared": "workspace:*",
     "@vitest/coverage-v8": "^3.2.4",
     "typescript": "^5.8.3",
+    "vite": "^7.1.5",
+    "vite-plugin-dts": "^4.5.4",
     "vitest": "^3.2.4"
   }
 }
