@@ -202,4 +202,4 @@ These are not optional. A deployment that violates them is not implementing the 
 
 ## 10. Reporting vulnerabilities
 
-See `SECURITY.md` (TODO). Until then: open a private GitHub security advisory.
+See [SECURITY.md](../SECURITY.md).

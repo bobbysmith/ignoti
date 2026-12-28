@@ -95,6 +95,10 @@ This is enforced at the protocol level, not just by convention. The `purpose` fi
 payload and verified by the server on every request. An attacker who captures a valid signature from one flow 
 cannot repurpose it for another.
 
+Root-key signatures also name the server they are for: the SDK signs its `backendUrl` as the `aud` claim, and the 
+server rejects any `aud` other than its `PUBLIC_URL`. A user who reuses one recovery phrase on two Ignoti deployments 
+cannot have a signature made for one accepted by the other.
+
 ## The root key approves one specific passkey
 
 When a device is registered or recovered, the root-key signature covers a SHA-256 hash of the passkey attestation 
@@ -189,6 +193,10 @@ session after revocation has been issued. Every signed request also checks the d
 
 Registration, login, recovery, and session-creation endpoints are rate limited. An attacker cannot make unlimited 
 attempts to probe the system, enumerate accounts, or brute-force challenges.
+
+Counters are kept in each server process's memory. They reset when the process restarts, and every instance counts 
+on its own, so three instances allow three times the documented budget. If you run more than one instance, add a 
+shared limit in front of them (your load balancer, reverse proxy, or WAF).
 
 The one deliberate exception is `POST /api/sessions/verify`, the introspection endpoint your backend calls to 
 validate signed session headers. It is not rate limited, because it sits on your backend's hot path (one call per 

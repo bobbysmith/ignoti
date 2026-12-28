@@ -129,7 +129,8 @@ your infrastructure. Ignoti never has access to it.
 `fly.toml` and `render.yaml` set `TRUST_PROXY=1` for you. `railway.toml` only holds build and deploy settings, so
 on Railway add `TRUST_PROXY=1` to the service variables yourself (Railway's edge adds one `X-Forwarded-For` hop).
 Without it, every client reaches the server from the proxy's address and shares one rate-limit bucket, so one
-caller can lock everyone out of login.
+caller can lock everyone out of login. Rate-limit counters live in each process's memory, so with several instances
+add a shared limit at your load balancer or proxy (see [docs/security.md](./docs/security.md)).
 
 **Environment variables:**
 
