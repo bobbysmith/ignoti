@@ -17,7 +17,7 @@ import {
   validateMnemonic as bip39ValidateMnemonic,
   mnemonicToSeed,
 } from '@scure/bip39';
-import { wordlist } from '@scure/bip39/wordlists/english';
+import { wordlist } from '@scure/bip39/wordlists/english.js';
 
 import { CRYPTO, ERROR_MESSAGES } from '@/constants';
 import type { RootKeySet } from '@/types';
