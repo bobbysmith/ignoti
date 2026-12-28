@@ -42,6 +42,15 @@ describe('crypto', () => {
   });
 
   describe('deriveRootKeysFromMnemonic', () => {
+    // Accounts are found by this key, so a dependency upgrade that changes it
+    // locks every user out of recovery.
+    it('derives the pinned root public key for the BIP39 test mnemonic', async () => {
+      const ks = await deriveRootKeysFromMnemonic(
+        'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
+      );
+      expect(toBase64(ks.signing.publicKey)).toBe('xkFrTRUhB3mViYjktvOrf3JCFqd2G1QPXHWtPR_Pme8');
+    });
+
     it('derives deterministic Ed25519 keypair', async () => {
       const mnemonic = generateMnemonic().join(' ');
       const ks1 = await deriveRootKeysFromMnemonic(mnemonic);
