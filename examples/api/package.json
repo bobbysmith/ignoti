@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@fastify/cors": "^10.1.0",
+    "@fastify/cors": "^11.4.3",
     "@ignoti/verify": "workspace:*",
     "fastify": "^5.12.10"
   },
