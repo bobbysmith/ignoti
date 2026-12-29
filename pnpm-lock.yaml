@@ -261,32 +261,31 @@ importers:
         version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)
 
   packages/sdk:
-    dependencies:
+    devDependencies:
+      '@microsoft/api-extractor':
+        specifier: ^7.61.2
+        version: 7.61.2(@types/node@26.6.12)
       '@noble/curves':
         specifier: ^2.5.2
         version: 2.5.2
       '@noble/hashes':
         specifier: ^2.5.1
         version: 2.5.1
-      '@scure/bip39':
-        specifier: ^2.5.0
-        version: 2.5.0
-      jose:
-        specifier: ^6.3.1
-        version: 6.3.1
-    devDependencies:
       '@nymity/shared':
         specifier: workspace:*
         version: link:../shared
-      '@microsoft/api-extractor':
-        specifier: ^7.61.2
-        version: 7.61.2(@types/node@26.6.12)
+      '@scure/bip39':
+        specifier: ^2.5.0
+        version: 2.5.0
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(vitest@5.1.2)
+      jose:
+        specifier: ^6.3.1
+        version: 6.3.1
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -354,12 +353,12 @@ importers:
 
   packages/verify:
     devDependencies:
-      '@nymity/shared':
-        specifier: workspace:*
-        version: link:../shared
       '@microsoft/api-extractor':
         specifier: ^7.61.2
         version: 7.61.2(@types/node@26.6.12)
+      '@nymity/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(vitest@5.1.2)

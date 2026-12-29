@@ -1,0 +1,126 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  check:
+    name: Tag is on main and matches package versions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
+      - name: Package versions match the tag
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          for pkg in sdk verify; do
+            version=$(node -p "require('./packages/$pkg/package.json').version")
+            if [ "v$version" != "$REF_NAME" ]; then
+              echo "packages/$pkg is $version but the tag is $REF_NAME"
+              exit 1
+            fi
+          done
+
+  docker:
+    name: Build and push to Docker Hub
+    needs: [ci, check]
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Pre-release tags (v1.2.0-rc.1) do not move :latest.
+      - name: Choose image tags
+        id: tags
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          {
+            echo 'list<<EOF'
+            echo "nymity/server:${REF_NAME}"
+            case "$REF_NAME" in
+              *-*) ;;
+              *) echo 'nymity/server:latest' ;;
+            esac
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: ${{ steps.tags.outputs.list }}
+
+  npm:
+    name: Stage npm packages
+    needs: [ci, check]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      - name: npm supports staged publishing
+        run: node -e "const [a,b]=process.argv[1].split('.').map(Number); process.exit(a>11||(a===11&&b>=15)?0:1)" "$(npm --version)"
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter @nymity/shared --filter @nymity/sdk --filter @nymity/verify build
+
+      - name: Pack
+        run: |
+          mkdir "$RUNNER_TEMP/pack"
+          for pkg in sdk verify; do
+            pnpm --filter "@nymity/$pkg" pack --pack-destination "$RUNNER_TEMP/pack"
+          done
+
+      - name: Stage
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          case "$REF_NAME" in
+            *-*) dist_tag=next ;;
+            *) dist_tag=latest ;;
+          esac
+          for tgz in "$RUNNER_TEMP"/pack/*.tgz; do
+            dir="${tgz%.tgz}"
+            mkdir "$dir"
+            tar -xzf "$tgz" -C "$dir" --strip-components=1
+            (cd "$dir" && npm stage publish --provenance --access public --tag "$dist_tag")
+          done

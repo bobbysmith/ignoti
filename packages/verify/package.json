@@ -33,6 +33,15 @@
     "nymity"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nymity/nymity.git",
+    "directory": "packages/verify"
+  },
+  "homepage": "https://github.com/nymity/nymity/tree/main/packages/verify#readme",
+  "bugs": {
+    "url": "https://github.com/nymity/nymity/issues"
+  },
   "devDependencies": {
     "@nymity/shared": "workspace:*",
     "@microsoft/api-extractor": "^7.61.2",
