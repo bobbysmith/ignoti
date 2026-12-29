@@ -10,7 +10,8 @@ export function Header({ slug, actions }: { slug?: string; actions?: React.React
   return (
     <header className="app-header">
       <Link to="/" className="app-header-logo" style={{ textDecoration: 'none' }}>
-        nymity://{slug && <span className="header-slug">{slug}</span>}
+        <span className="logo-name">nymity</span>
+        {slug && <span className="header-slug"> / {slug}</span>}
       </Link>
       <nav className="app-header-actions" onMouseLeave={() => setDocsOpen(false)}>
         <div className="dropdown">
