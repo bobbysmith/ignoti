@@ -1,5 +1,5 @@
 /**
- * Main Ignoti SDK class. Three-layer identity model:
+ * Main Nymity SDK class. Three-layer identity model:
  *   1. Root identity (BIP39 mnemonic and Ed25519) - recovery and high-stakes ops.
  *   2. Device identity (WebAuthn passkey) - daily auth.
  *   3. Session identity (ephemeral Ed25519) - silent request signing.
@@ -15,7 +15,7 @@
  * guarantee secure erasure (GC may copy buffers before they are zeroed).
  */
 
-import { canonicalRequestUrl } from '@ignoti/shared';
+import { canonicalRequestUrl } from '@nymity/shared';
 import { ApiClient, createApiClient } from './api/client';
 import { signDeviceBindingJWS } from './api/root-jws';
 import { signSessionBindingJWS } from './api/session-jws';
@@ -40,7 +40,7 @@ import {
   sha256Base64Url,
   toBase64,
 } from './core/crypto';
-import { ErrorCodes, IgnotiError } from './core/errors';
+import { ErrorCodes, NymityError } from './core/errors';
 import {
   createSessionKeyStore,
   type SessionKeyStore,
@@ -49,7 +49,7 @@ import {
 import type {
   CreateIdentityResult,
   DeviceInfo,
-  IgnotiOptions,
+  NymityOptions,
   RecoverIdentityResult,
   SessionInfo,
   SessionListItem,
@@ -64,7 +64,7 @@ interface ActiveSession {
   sessionPublicKey: CryptoKey;
 }
 
-export class Ignoti {
+export class Nymity {
   private readonly apiClient: ApiClient;
   private readonly backendUrl: string;
   private readonly defaultDeviceName?: string;
@@ -74,7 +74,7 @@ export class Ignoti {
   private restorePromise: Promise<void> | null = null;
   private sessionChangeCallback: ((session: SessionInfo | null) => void) | null = null;
 
-  constructor(options: IgnotiOptions) {
+  constructor(options: NymityOptions) {
     this.apiClient = createApiClient({
       baseUrl: options.backendUrl,
       ...options.apiClientOptions,
@@ -85,7 +85,7 @@ export class Ignoti {
     this.defaultDeviceName = options.defaultDeviceName;
   }
 
-  /** `htu` for a request to the Ignoti server. */
+  /** `htu` for a request to the Nymity server. */
   private backendHtu(path: string): string {
     return canonicalRequestUrl(`${this.backendUrl}${path}`);
   }
@@ -96,7 +96,7 @@ export class Ignoti {
       const base = typeof location !== 'undefined' ? location.href : undefined;
       return canonicalRequestUrl(new URL(url, base).href);
     } catch {
-      throw new IgnotiError(ERROR_MESSAGES.INVALID_REQUEST_URL, ErrorCodes.INVALID_INPUT);
+      throw new NymityError(ERROR_MESSAGES.INVALID_REQUEST_URL, ErrorCodes.INVALID_INPUT);
     }
   }
 
@@ -146,7 +146,7 @@ export class Ignoti {
   private async performRestore(): Promise<void> {
     const candidate = (await this.sessionKeys.load()) ?? this.inMemorySession();
     if (!candidate) {
-      throw new IgnotiError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
+      throw new NymityError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
     }
     const { sessionId, privateKey, publicKey } = candidate;
     const iat = Math.floor(Date.now() / 1000);
@@ -168,12 +168,12 @@ export class Ignoti {
     } catch (error) {
       // A skewed clock also arrives as a 401, but the session itself is fine.
       if (
-        error instanceof IgnotiError &&
+        error instanceof NymityError &&
         error.httpStatus === 401 &&
         error.code !== ErrorCodes.CLOCK_SKEW
       ) {
         await this.endSession(sessionId);
-        throw new IgnotiError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
+        throw new NymityError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
       }
       throw error;
     }
@@ -216,7 +216,7 @@ export class Ignoti {
 
   private ensureInitialized(): void {
     if (!this.initialized) {
-      throw new IgnotiError(ERROR_MESSAGES.NOT_INITIALIZED, ErrorCodes.NOT_INITIALIZED);
+      throw new NymityError(ERROR_MESSAGES.NOT_INITIALIZED, ErrorCodes.NOT_INITIALIZED);
     }
   }
 
@@ -233,7 +233,7 @@ export class Ignoti {
   async createIdentity(): Promise<CreateIdentityResult> {
     this.ensureInitialized();
     if (!isWebAuthnSupported()) {
-      throw new IgnotiError(ERROR_MESSAGES.WEB_AUTHN_NOT_SUPPORTED, ErrorCodes.INVALID_INPUT);
+      throw new NymityError(ERROR_MESSAGES.WEB_AUTHN_NOT_SUPPORTED, ErrorCodes.INVALID_INPUT);
     }
 
     const mnemonic = generateMnemonic();
@@ -330,7 +330,7 @@ export class Ignoti {
   async recoverIdentity(mnemonic: string): Promise<RecoverIdentityResult> {
     this.ensureInitialized();
     if (!isWebAuthnSupported()) {
-      throw new IgnotiError(ERROR_MESSAGES.WEB_AUTHN_NOT_SUPPORTED, ErrorCodes.INVALID_INPUT);
+      throw new NymityError(ERROR_MESSAGES.WEB_AUTHN_NOT_SUPPORTED, ErrorCodes.INVALID_INPUT);
     }
 
     const rootKeySet = await deriveRootKeysFromMnemonic(mnemonic);
@@ -343,8 +343,8 @@ export class Ignoti {
     try {
       recoverResponse = await this.apiClient.auth.recoverAccount({ rootPublicKey });
     } catch (error) {
-      if (error instanceof IgnotiError && error.httpStatus === 404) {
-        throw new IgnotiError(ERROR_MESSAGES.NO_ACCOUNT_FOR_MNEMONIC, ErrorCodes.INVALID_INPUT);
+      if (error instanceof NymityError && error.httpStatus === 404) {
+        throw new NymityError(ERROR_MESSAGES.NO_ACCOUNT_FOR_MNEMONIC, ErrorCodes.INVALID_INPUT);
       }
       throw error;
     }
@@ -386,7 +386,7 @@ export class Ignoti {
    */
   private requireActiveSession(): ActiveSession {
     if (!this.session) {
-      throw new IgnotiError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
+      throw new NymityError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
     }
     return this.session;
   }
@@ -398,7 +398,7 @@ export class Ignoti {
 
   /**
    * Returns headers that authenticate a specific request to the integrator's own backend.
-   * The backend validates them by forwarding to the Ignoti server's
+   * The backend validates them by forwarding to the Nymity server's
    * POST /api/sessions/verify endpoint.
    *
    * Every call generates a fresh nonce and signature, do not cache or reuse the result.
@@ -408,7 +408,7 @@ export class Ignoti {
   async getSessionHeaders(method: string, url: string): Promise<Record<string, string>> {
     this.ensureInitialized();
     if (!this.session) {
-      throw new IgnotiError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
+      throw new NymityError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
     }
     const htu = this.resolveHtu(url);
     this.clearIfExpired();
@@ -448,7 +448,7 @@ export class Ignoti {
   async getDevices(): Promise<DeviceInfo[]> {
     this.ensureInitialized();
     if (!this.session) {
-      throw new IgnotiError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
+      throw new NymityError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
     }
     const { sessionId } = this.session;
     const iat = Math.floor(Date.now() / 1000);
@@ -496,7 +496,7 @@ export class Ignoti {
   async getSessions(): Promise<SessionListItem[]> {
     this.ensureInitialized();
     if (!this.session) {
-      throw new IgnotiError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
+      throw new NymityError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
     }
     const { sessionId } = this.session;
     const iat = Math.floor(Date.now() / 1000);
@@ -525,7 +525,7 @@ export class Ignoti {
     this.ensureInitialized();
     validateUuid(targetSessionId, 'targetSessionId');
     if (!this.session) {
-      throw new IgnotiError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
+      throw new NymityError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
     }
     const { sessionId } = this.session;
     const iat = Math.floor(Date.now() / 1000);
@@ -547,7 +547,7 @@ export class Ignoti {
   async revokeAllSessions(): Promise<void> {
     this.ensureInitialized();
     if (!this.session) {
-      throw new IgnotiError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
+      throw new NymityError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
     }
     const { sessionId } = this.session;
     const iat = Math.floor(Date.now() / 1000);

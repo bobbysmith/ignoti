@@ -1,5 +1,5 @@
 /**
- * Central type definitions for Ignoti
+ * Central type definitions for Nymity
  */
 
 // ============================================================================
@@ -237,10 +237,10 @@ export interface CurrentSessionResponse extends Record<string, unknown> {
 }
 
 // ============================================================================
-// Ignoti SDK Types
+// Nymity SDK Types
 // ============================================================================
 
-export interface IgnotiOptions {
+export interface NymityOptions {
   backendUrl: string;
   /** Human-readable name for newly registered devices. */
   defaultDeviceName?: string;

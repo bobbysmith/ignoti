@@ -1,4 +1,4 @@
-import { ROOT_BINDING_TYP, ROOT_JWS_MAX_AGE_SECONDS, type RootPurpose } from '@ignoti/shared';
+import { ROOT_BINDING_TYP, ROOT_JWS_MAX_AGE_SECONDS, type RootPurpose } from '@nymity/shared';
 import { decodeJwt, importJWK, type JWTPayload, jwtVerify } from 'jose';
 
 export interface ExpectedClaims {

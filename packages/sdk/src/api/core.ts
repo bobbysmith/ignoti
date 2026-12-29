@@ -5,7 +5,7 @@
  * corrupt our payloads.
  */
 
-import { SERVER_ERROR_CODES, type ServerErrorResponse } from '@ignoti/shared';
+import { SERVER_ERROR_CODES, type ServerErrorResponse } from '@nymity/shared';
 import {
   API_ENDPOINTS,
   ERROR_MESSAGES,
@@ -19,7 +19,7 @@ import {
   TIMEOUTS,
 } from '@/constants';
 import type { ApiClientOptions } from '@/types';
-import { type ErrorCode, ErrorCodes, IgnotiError } from '../core/errors';
+import { type ErrorCode, ErrorCodes, NymityError } from '../core/errors';
 
 // Maps server error codes to SDK ErrorCodes so consumers can branch on them.
 // Unmapped server errors surface as API_ERROR (with httpStatus). The server
@@ -77,30 +77,30 @@ export class CoreApiClient {
 
   constructor(options: ApiClientOptions) {
     if (!options.baseUrl) {
-      throw new IgnotiError(ERROR_MESSAGES.INVALID_BASE_URL, ErrorCodes.INVALID_INPUT);
+      throw new NymityError(ERROR_MESSAGES.INVALID_BASE_URL, ErrorCodes.INVALID_INPUT);
     }
     let parsed: URL;
     try {
       parsed = new URL(options.baseUrl);
     } catch {
-      throw new IgnotiError(ERROR_MESSAGES.INVALID_BASE_URL_FORMAT, ErrorCodes.INVALID_INPUT);
+      throw new NymityError(ERROR_MESSAGES.INVALID_BASE_URL_FORMAT, ErrorCodes.INVALID_INPUT);
     }
     const isHttps = parsed.protocol === 'https:';
     const isLocalhost =
       parsed.protocol === 'http:' &&
       (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
     if (!isHttps && !isLocalhost) {
-      throw new IgnotiError(ERROR_MESSAGES.BASE_URL_REQUIRES_HTTPS, ErrorCodes.INVALID_INPUT);
+      throw new NymityError(ERROR_MESSAGES.BASE_URL_REQUIRES_HTTPS, ErrorCodes.INVALID_INPUT);
     }
     // Strip trailing slash so `${baseUrl}${path}` always produces one slash.
     this.baseUrl = options.baseUrl.replace(/\/$/, '');
     this.timeout = options.timeout ?? TIMEOUTS.DEFAULT_REQUEST;
     this.retryAttempts = options.retryAttempts ?? RETRY.DEFAULT_ATTEMPTS;
     if (this.timeout <= 0 || this.timeout > 300_000) {
-      throw new IgnotiError(ERROR_MESSAGES.INVALID_TIMEOUT, ErrorCodes.INVALID_INPUT);
+      throw new NymityError(ERROR_MESSAGES.INVALID_TIMEOUT, ErrorCodes.INVALID_INPUT);
     }
     if (this.retryAttempts < 1 || this.retryAttempts > 10) {
-      throw new IgnotiError(ERROR_MESSAGES.INVALID_RETRY_ATTEMPTS, ErrorCodes.INVALID_INPUT);
+      throw new NymityError(ERROR_MESSAGES.INVALID_RETRY_ATTEMPTS, ErrorCodes.INVALID_INPUT);
     }
     this.onUnauthorized = options.onUnauthorized;
   }
@@ -111,7 +111,7 @@ export class CoreApiClient {
         method as (typeof SECURITY.ALLOWED_HTTP_METHODS)[number]
       )
     ) {
-      throw new IgnotiError(
+      throw new NymityError(
         `${ERROR_MESSAGES.INVALID_HTTP_METHOD}: ${method}`,
         ErrorCodes.INVALID_INPUT
       );
@@ -124,13 +124,13 @@ export class CoreApiClient {
    */
   private validatePath(path: string): string {
     if (!path) {
-      throw new IgnotiError(ERROR_MESSAGES.INVALID_PATH, ErrorCodes.INVALID_INPUT);
+      throw new NymityError(ERROR_MESSAGES.INVALID_PATH, ErrorCodes.INVALID_INPUT);
     }
     if (path.length > SECURITY.MAX_PATH_LENGTH) {
-      throw new IgnotiError(ERROR_MESSAGES.PATH_TOO_LONG, ErrorCodes.INVALID_INPUT);
+      throw new NymityError(ERROR_MESSAGES.PATH_TOO_LONG, ErrorCodes.INVALID_INPUT);
     }
     if (!PATH_RE.test(path)) {
-      throw new IgnotiError(ERROR_MESSAGES.INVALID_PATH_FORMAT, ErrorCodes.INVALID_INPUT);
+      throw new NymityError(ERROR_MESSAGES.INVALID_PATH_FORMAT, ErrorCodes.INVALID_INPUT);
     }
     return path;
   }
@@ -147,20 +147,20 @@ export class CoreApiClient {
         name.length > SECURITY.MAX_HEADER_NAME_LENGTH ||
         !HEADER_NAME_RE.test(name)
       ) {
-        throw new IgnotiError(
+        throw new NymityError(
           `${ERROR_MESSAGES.INVALID_HEADER_NAME}: ${name}`,
           ErrorCodes.INVALID_INPUT
         );
       }
       const lower = name.toLowerCase();
       if (FORBIDDEN_REQUEST_HEADERS.has(lower)) {
-        throw new IgnotiError(
+        throw new NymityError(
           `${ERROR_MESSAGES.FORBIDDEN_HEADER}: ${name}`,
           ErrorCodes.INVALID_INPUT
         );
       }
       if (value.length > SECURITY.MAX_HEADER_VALUE_LENGTH || !HEADER_VALUE_RE.test(value)) {
-        throw new IgnotiError(
+        throw new NymityError(
           `${ERROR_MESSAGES.INVALID_HEADER_VALUE} ${name}`,
           ErrorCodes.INVALID_INPUT
         );
@@ -180,14 +180,14 @@ export class CoreApiClient {
     try {
       stringified = JSON.stringify(data);
     } catch (error) {
-      throw new IgnotiError(
+      throw new NymityError(
         ERROR_MESSAGES.FAILED_TO_SERIALIZE,
         ErrorCodes.INVALID_INPUT,
         error as Error
       );
     }
     if (stringified.length > SECURITY.MAX_REQUEST_BODY_SIZE) {
-      throw new IgnotiError(ERROR_MESSAGES.REQUEST_BODY_TOO_LARGE, ErrorCodes.INVALID_INPUT);
+      throw new NymityError(ERROR_MESSAGES.REQUEST_BODY_TOO_LARGE, ErrorCodes.INVALID_INPUT);
     }
     return stringified;
   }
@@ -227,7 +227,7 @@ export class CoreApiClient {
       requestOptions.body = this.safeStringify(data);
     }
     // POST and PATCH are not idempotent. Retrying them is safe here because
-    // every Ignoti mutation is guarded server-side by a single-use challenge
+    // every Nymity mutation is guarded server-side by a single-use challenge
     // or a unique constraint, so a duplicate request is rejected, not applied.
     // A rejected duplicate of a signed request comes back as a used nonce,
     // which says nothing about the session and must not end it.
@@ -253,7 +253,7 @@ export class CoreApiClient {
       }
 
       if (outcome.kind === 'replayed') {
-        throw new IgnotiError(
+        throw new NymityError(
           ERROR_MESSAGES.REQUEST_ALREADY_RECEIVED,
           ErrorCodes.API_ERROR,
           lastError ?? outcome.error
@@ -274,7 +274,7 @@ export class CoreApiClient {
       }
     }
 
-    throw new IgnotiError(
+    throw new NymityError(
       `${ERROR_MESSAGES.API_REQUEST_FAILED}: ${lastError?.message}`,
       ErrorCodes.API_ERROR,
       lastError
@@ -293,8 +293,8 @@ export class CoreApiClient {
     requestOptions: RequestInit
   ): Promise<
     | { kind: 'value'; value: T }
-    | { kind: 'unauthorized'; error: IgnotiError }
-    | { kind: 'replayed'; error: IgnotiError }
+    | { kind: 'unauthorized'; error: NymityError }
+    | { kind: 'replayed'; error: NymityError }
     | { kind: 'retry'; error: Error }
   > {
     const controller = new AbortController();
@@ -306,7 +306,7 @@ export class CoreApiClient {
       } catch (fetchError) {
         const err = fetchError instanceof Error ? fetchError : new Error(String(fetchError));
         if (err.name === 'AbortError') {
-          throw new IgnotiError(ERROR_MESSAGES.REQUEST_TIMED_OUT, ErrorCodes.API_ERROR, err);
+          throw new NymityError(ERROR_MESSAGES.REQUEST_TIMED_OUT, ErrorCodes.API_ERROR, err);
         }
         // Browsers surface every network failure as TypeError - transient
         // (offline, DNS, reset) and permanent (CORS, bad config) alike, and are
@@ -323,7 +323,7 @@ export class CoreApiClient {
           response.status === HTTP_STATUS.UNAUTHORIZED &&
           errorData.error === SERVER_ERROR_CODES.SESSION_TIMESTAMP_OUT_OF_RANGE
         ) {
-          throw new IgnotiError(
+          throw new NymityError(
             ERROR_MESSAGES.CLOCK_SKEW,
             ErrorCodes.CLOCK_SKEW,
             new Error(`HTTP ${response.status}`),
@@ -336,7 +336,7 @@ export class CoreApiClient {
         );
         const code =
           (errorData.error && SERVER_ERROR_TO_CODE[errorData.error]) ?? ErrorCodes.API_ERROR;
-        const ignotiError = new IgnotiError(
+        const nymityError = new NymityError(
           message,
           code,
           new Error(`HTTP ${response.status}`),
@@ -346,33 +346,33 @@ export class CoreApiClient {
         // The server already accepted a request with this nonce: an earlier
         // attempt reached it and its response was lost. The session is fine.
         if (
-          ignotiError.httpStatus === HTTP_STATUS.UNAUTHORIZED &&
+          nymityError.httpStatus === HTTP_STATUS.UNAUTHORIZED &&
           errorData.error === SERVER_ERROR_CODES.SESSION_NONCE_USED
         ) {
-          return { kind: 'replayed', error: ignotiError };
+          return { kind: 'replayed', error: nymityError };
         }
 
-        if (ignotiError.httpStatus === HTTP_STATUS.UNAUTHORIZED) {
-          return { kind: 'unauthorized', error: ignotiError };
+        if (nymityError.httpStatus === HTTP_STATUS.UNAUTHORIZED) {
+          return { kind: 'unauthorized', error: nymityError };
         }
 
         // 4xx (not handled above) and 501: retrying won't change the outcome.
         if (
-          (ignotiError.httpStatus &&
-            ignotiError.httpStatus >= HTTP_STATUS_RANGES.CLIENT_ERROR_START &&
-            ignotiError.httpStatus <= HTTP_STATUS_RANGES.CLIENT_ERROR_END) ||
-          ignotiError.httpStatus === HTTP_STATUS.NOT_IMPLEMENTED
+          (nymityError.httpStatus &&
+            nymityError.httpStatus >= HTTP_STATUS_RANGES.CLIENT_ERROR_START &&
+            nymityError.httpStatus <= HTTP_STATUS_RANGES.CLIENT_ERROR_END) ||
+          nymityError.httpStatus === HTTP_STATUS.NOT_IMPLEMENTED
         ) {
-          throw ignotiError;
+          throw nymityError;
         }
 
-        return { kind: 'retry', error: ignotiError };
+        return { kind: 'retry', error: nymityError };
       }
 
       try {
         return { kind: 'value', value: (await response.json()) as T };
       } catch (parseError) {
-        throw new IgnotiError(
+        throw new NymityError(
           ERROR_MESSAGES.FAILED_TO_PARSE_RESPONSE,
           ErrorCodes.API_ERROR,
           parseError

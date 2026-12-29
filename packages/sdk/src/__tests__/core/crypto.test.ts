@@ -17,7 +17,7 @@ import {
   validateMnemonic,
   verify,
 } from '@/core/crypto.ts';
-import { ErrorCodes, IgnotiError } from '@/core/errors.ts';
+import { ErrorCodes, NymityError } from '@/core/errors.ts';
 
 const { mockMnemonicToSeed } = vi.hoisted(() => ({ mockMnemonicToSeed: vi.fn() }));
 
@@ -48,7 +48,7 @@ describe('crypto', () => {
       const ks = await deriveRootKeysFromMnemonic(
         'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
       );
-      expect(toBase64(ks.signing.publicKey)).toBe('xkFrTRUhB3mViYjktvOrf3JCFqd2G1QPXHWtPR_Pme8');
+      expect(toBase64(ks.signing.publicKey)).toBe('9Ucu4ZWfSBgfV_Bv2et59-cPnI9--eRFZRaBMYBVCaw');
     });
 
     it('derives deterministic Ed25519 keypair', async () => {
@@ -89,15 +89,15 @@ describe('crypto', () => {
       await expect(deriveRootKeysFromMnemonic('bad mnemonic')).rejects.toThrow();
     });
 
-    it('wraps unexpected internal errors as IgnotiError (catch branch)', async () => {
+    it('wraps unexpected internal errors as NymityError (catch branch)', async () => {
       mockMnemonicToSeed.mockRejectedValueOnce(new Error('internal failure'));
       await expect(deriveRootKeysFromMnemonic(generateMnemonic().join(' '))).rejects.toBeInstanceOf(
-        IgnotiError
+        NymityError
       );
     });
 
-    it('re-throws IgnotiError unchanged when thrown inside try (catch branch)', async () => {
-      const original = new IgnotiError('already wrapped', ErrorCodes.CRYPTOGRAPHY_ERROR);
+    it('re-throws NymityError unchanged when thrown inside try (catch branch)', async () => {
+      const original = new NymityError('already wrapped', ErrorCodes.CRYPTOGRAPHY_ERROR);
       mockMnemonicToSeed.mockRejectedValueOnce(original);
       const thrown = await deriveRootKeysFromMnemonic(generateMnemonic().join(' ')).catch(e => e);
       expect(thrown).toBe(original);
@@ -205,7 +205,7 @@ describe('crypto', () => {
 
   describe('hash', () => {
     it('produces a 32-byte deterministic output', () => {
-      const input = stringToBytes('ignoti');
+      const input = stringToBytes('nymity');
       expect(hash(input)).toHaveLength(32);
       expect(hash(input)).toEqual(hash(input));
     });

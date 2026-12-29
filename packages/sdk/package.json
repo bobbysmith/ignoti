@@ -1,5 +1,5 @@
 {
-  "name": "@ignoti/sdk",
+  "name": "@nymity/sdk",
   "version": "0.0.1",
   "description": "Anonymous, self-sovereign authentication SDK using passkeys and BIP39 mnemonics.",
   "type": "module",
@@ -13,14 +13,14 @@
     }
   },
   "publishConfig": {
-    "main": "./dist/ignoti.umd.cjs",
-    "module": "./dist/ignoti.js",
+    "main": "./dist/nymity.umd.cjs",
+    "module": "./dist/nymity.js",
     "types": "./dist/index.d.ts",
     "exports": {
       ".": {
         "types": "./dist/index.d.ts",
-        "import": "./dist/ignoti.js",
-        "require": "./dist/ignoti.umd.cjs"
+        "import": "./dist/nymity.js",
+        "require": "./dist/nymity.umd.cjs"
       }
     }
   },
@@ -54,7 +54,7 @@
     "jose": "^6.3.1"
   },
   "devDependencies": {
-    "@ignoti/shared": "workspace:*",
+    "@nymity/shared": "workspace:*",
     "@microsoft/api-extractor": "^7.61.2",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",

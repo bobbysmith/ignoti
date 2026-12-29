@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Header } from '../components/Header';
 import { useSession } from '../context/session';
-import { ignoti } from '../ignoti';
+import { nymity } from '../nymity';
 
 export function Account() {
   const { session } = useSession();
-  const [devices, setDevices] = useState<Awaited<ReturnType<typeof ignoti.getDevices>> | null>(
+  const [devices, setDevices] = useState<Awaited<ReturnType<typeof nymity.getDevices>> | null>(
     null
   );
-  const [sessions, setSessions] = useState<Awaited<ReturnType<typeof ignoti.getSessions>> | null>(
+  const [sessions, setSessions] = useState<Awaited<ReturnType<typeof nymity.getSessions>> | null>(
     null
   );
   const [loggingOut, setLoggingOut] = useState(false);
@@ -25,11 +25,11 @@ export function Account() {
   const [apiError, setApiError] = useState<string | null>(null);
 
   useEffect(() => {
-    ignoti
+    nymity
       .getDevices()
       .then(setDevices)
       .catch(() => {});
-    ignoti
+    nymity
       .getSessions()
       .then(setSessions)
       .catch(() => {});
@@ -44,11 +44,11 @@ export function Account() {
     if (!currentSession) return;
     setSessionError(null);
     try {
-      await ignoti.revokeSession(sessionId);
+      await nymity.revokeSession(sessionId);
       if (sessionId === currentSession.sessionId) {
         return;
       }
-      ignoti
+      nymity
         .getSessions()
         .then(setSessions)
         .catch(() => {});
@@ -62,14 +62,14 @@ export function Account() {
     const mnemonic = mnemonicRef.current?.value ?? '';
     setDeviceError(null);
     try {
-      await ignoti.revokeDevice(
+      await nymity.revokeDevice(
         revokeTarget.deviceId,
         mnemonic,
         session?.userId ?? '',
         revokeTarget.credentialId
       );
       setRevokeTarget(null);
-      ignoti
+      nymity
         .getDevices()
         .then(setDevices)
         .catch(() => {});
@@ -82,7 +82,7 @@ export function Account() {
     setLoggingOut(true);
     setLogoutError(null);
     try {
-      await ignoti.logout();
+      await nymity.logout();
     } catch (e) {
       setLogoutError((e as Error).message);
     } finally {
@@ -99,7 +99,7 @@ export function Account() {
 
     let headers: Record<string, string>;
     try {
-      headers = await ignoti.getSessionHeaders('GET', url);
+      headers = await nymity.getSessionHeaders('GET', url);
       setSignedHeaders(headers);
     } catch {
       setSignedHeaders(null);

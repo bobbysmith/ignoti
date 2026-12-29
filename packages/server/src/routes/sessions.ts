@@ -24,7 +24,7 @@ export async function registerSessionRoutes(app: FastifyInstance) {
    * Lets an integrator's own backend validate the session headers the SDK
    * produced via getSessionHeaders(). The backend forwards the four header
    * values plus the method and full URL of the request it received; verification
-   * runs the exact same checks as Ignoti's own protected routes, including
+   * runs the exact same checks as Nymity's own protected routes, including
    * nonce replay prevention — so verify each request exactly once.
    */
   // Not rate limited: every call comes from the integrator backend's IP, and

@@ -25,8 +25,8 @@ describe('DevicesApiClient', () => {
         undefined,
         expect.objectContaining({
           Authorization: expect.stringContaining(SESSION_ID),
-          'X-Ignoti-Timestamp': String(IAT),
-          'X-Ignoti-Signature': SIGNATURE,
+          'X-Nymity-Timestamp': String(IAT),
+          'X-Nymity-Signature': SIGNATURE,
         })
       );
     });

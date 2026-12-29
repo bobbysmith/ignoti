@@ -20,7 +20,7 @@ describe('runGc', () => {
     );
   });
 
-  it('acquires the advisory lock, runs ignoti_gc(), and returns true', async () => {
+  it('acquires the advisory lock, runs nymity_gc(), and returns true', async () => {
     sqlMock.mockResolvedValueOnce([{ locked: true }] as never);
     sqlMock.mockResolvedValueOnce(undefined as never);
     await expect(runGc()).resolves.toBe(true);

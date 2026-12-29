@@ -1,13 +1,13 @@
-export { IgnotiVerifyError } from './errors.js';
+export { NymityVerifyError } from './errors.js';
 export type {
   AuthReply,
   AuthRequest,
   AuthResponse,
-  IgnotiSession,
-  IgnotiVerifierOptions,
   IncomingHeaders,
   NextFunction,
+  NymitySession,
+  NymityVerifierOptions,
   VerifyInput,
   VerifyResult,
 } from './types.js';
-export { IgnotiVerifier } from './verifier.js';
+export { NymityVerifier } from './verifier.js';

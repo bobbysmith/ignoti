@@ -23,10 +23,10 @@ describe('SessionsApiClient', () => {
         current
       );
       expect(makeRequest).toHaveBeenCalledWith('GET', '/api/sessions/current', undefined, {
-        Authorization: `Ignoti-Session ${SESSION_ID}`,
-        'X-Ignoti-Nonce': JTI,
-        'X-Ignoti-Timestamp': String(IAT),
-        'X-Ignoti-Signature': SIGNATURE,
+        Authorization: `Nymity-Session ${SESSION_ID}`,
+        'X-Nymity-Nonce': JTI,
+        'X-Nymity-Timestamp': String(IAT),
+        'X-Nymity-Signature': SIGNATURE,
       });
     });
 
@@ -56,8 +56,8 @@ describe('SessionsApiClient', () => {
       const headers = makeRequest.mock.calls[0][3];
       expect(headers).toMatchObject({
         Authorization: expect.stringContaining(SESSION_ID),
-        'X-Ignoti-Timestamp': String(IAT),
-        'X-Ignoti-Signature': SIGNATURE,
+        'X-Nymity-Timestamp': String(IAT),
+        'X-Nymity-Signature': SIGNATURE,
       });
     });
 
@@ -117,8 +117,8 @@ describe('SessionsApiClient', () => {
       const headers = makeRequest.mock.calls[0][3];
       expect(headers).toMatchObject({
         Authorization: expect.stringContaining(SESSION_ID),
-        'X-Ignoti-Timestamp': String(IAT),
-        'X-Ignoti-Signature': SIGNATURE,
+        'X-Nymity-Timestamp': String(IAT),
+        'X-Nymity-Signature': SIGNATURE,
       });
     });
 
@@ -197,9 +197,9 @@ describe('SessionsApiClient', () => {
       const headers = makeRequest.mock.calls[0][3];
       expect(headers).toMatchObject({
         Authorization: expect.stringContaining(SESSION_ID),
-        'X-Ignoti-Nonce': JTI,
-        'X-Ignoti-Timestamp': String(IAT),
-        'X-Ignoti-Signature': SIGNATURE,
+        'X-Nymity-Nonce': JTI,
+        'X-Nymity-Timestamp': String(IAT),
+        'X-Nymity-Signature': SIGNATURE,
       });
     });
 

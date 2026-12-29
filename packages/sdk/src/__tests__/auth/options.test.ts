@@ -4,7 +4,7 @@ import {
   extractChallenge,
   requestOptionsFromServer,
 } from '@/auth/options.ts';
-import { IgnotiError } from '@/core/errors.ts';
+import { NymityError } from '@/core/errors.ts';
 
 // 'challenge' → base64url
 const CHALLENGE_B64URL = 'Y2hhbGxlbmdl';
@@ -64,15 +64,15 @@ describe('creationOptionsFromServer', () => {
     expect(opts.excludeCredentials).toBeUndefined();
   });
 
-  it('throws IgnotiError when challenge is missing', () => {
+  it('throws NymityError when challenge is missing', () => {
     expect(() => creationOptionsFromServer(baseCreationJson({ challenge: undefined }))).toThrow(
-      IgnotiError
+      NymityError
     );
   });
 
-  it('throws IgnotiError when user is missing', () => {
+  it('throws NymityError when user is missing', () => {
     expect(() => creationOptionsFromServer(baseCreationJson({ user: undefined }))).toThrow(
-      IgnotiError
+      NymityError
     );
   });
 });
@@ -112,7 +112,7 @@ describe('requestOptionsFromServer', () => {
     expect(opts.allowCredentials).toBeUndefined();
   });
 
-  it('throws IgnotiError when challenge is missing', () => {
-    expect(() => requestOptionsFromServer({})).toThrow(IgnotiError);
+  it('throws NymityError when challenge is missing', () => {
+    expect(() => requestOptionsFromServer({})).toThrow(NymityError);
   });
 });

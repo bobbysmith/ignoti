@@ -419,7 +419,7 @@ describe('Integration: auth happy paths', () => {
     it('rejects a request with a tampered signature', async () => {
       const { sessionId, sessionPrivate } = await registerAndLogin(app);
       const headers = await buildSessionHeaders('GET', '/api/sessions', sessionId, sessionPrivate);
-      headers['X-Ignoti-Signature'] =
+      headers['X-Nymity-Signature'] =
         'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
       const res = await app.inject({ method: 'GET', url: '/api/sessions', headers });
       expect(res.statusCode).toBe(401);
@@ -456,9 +456,9 @@ describe('Integration: auth happy paths', () => {
           method: 'GET',
           url,
           authorization: headers.Authorization,
-          nonce: headers['X-Ignoti-Nonce'],
-          timestamp: headers['X-Ignoti-Timestamp'],
-          signature: headers['X-Ignoti-Signature'],
+          nonce: headers['X-Nymity-Nonce'],
+          timestamp: headers['X-Nymity-Timestamp'],
+          signature: headers['X-Nymity-Signature'],
         },
       });
       return res.json<{ valid: boolean; error?: string; userId?: string }>();
@@ -474,9 +474,9 @@ describe('Integration: auth happy paths', () => {
           method: 'GET',
           url: SIGNED_URL,
           authorization: headers.Authorization,
-          nonce: headers['X-Ignoti-Nonce'],
-          timestamp: headers['X-Ignoti-Timestamp'],
-          signature: headers['X-Ignoti-Signature'],
+          nonce: headers['X-Nymity-Nonce'],
+          timestamp: headers['X-Nymity-Timestamp'],
+          signature: headers['X-Nymity-Signature'],
         },
       });
       expect(res.statusCode).toBe(401);
@@ -506,7 +506,7 @@ describe('Integration: auth happy paths', () => {
       expect(await verifyAs(SIGNED_URL, headers)).toMatchObject({ valid: true });
     });
 
-    it('rejects headers signed for a backend when replayed at an Ignoti route', async () => {
+    it('rejects headers signed for a backend when replayed at an Nymity route', async () => {
       const { sessionId, sessionPrivate } = await registerAndLogin(app);
       const headers = await buildSessionHeadersForUrl(
         'GET',

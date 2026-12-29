@@ -1,4 +1,4 @@
-import { INTROSPECTION_SECRET_RE } from '@ignoti/shared';
+import { INTROSPECTION_SECRET_RE } from '@nymity/shared';
 import { z } from 'zod';
 
 const CHALLENGE_TTL_MIN_SECONDS = 30; // 30 seconds
@@ -40,7 +40,7 @@ const envSchema = z.object({
   INTROSPECTION_SECRET: introspectionSecret,
   INTROSPECTION_SECRET_PREVIOUS: introspectionSecret,
   RP_ID: z.string().default('localhost'),
-  RP_NAME: z.string().default('Ignoti'),
+  RP_NAME: z.string().default('Nymity'),
   // Comma-separated list of allowed origins, e.g.
   // RP_ORIGIN=https://app.example.com,https://staging.app.example.com
   // A single value works as-is for backwards compatibility.
@@ -70,7 +70,7 @@ const envSchema = z.object({
     .transform(v => v.toLowerCase() === 'true'),
   // Interval for the in-process garbage collector that prunes expired
   // challenges, nonces, and old sessions/devices. Set to 0 to disable when an
-  // external scheduler (pg_cron, Supabase Cron) already calls ignoti_gc().
+  // external scheduler (pg_cron, Supabase Cron) already calls nymity_gc().
   GC_INTERVAL_SECONDS: z.coerce
     .number()
     .min(0)

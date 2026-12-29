@@ -16,7 +16,7 @@ import { registerDeviceRoutes } from '../../routes/devices.js';
 vi.mock('../../config.js', () => ({
   config: {
     RP_ID: 'localhost',
-    RP_NAME: 'Ignoti',
+    RP_NAME: 'Nymity',
     RP_ORIGIN: ['http://localhost:5173'],
     PUBLIC_URL: 'http://localhost:8787',
     CHALLENGE_TTL_SECONDS: 300,

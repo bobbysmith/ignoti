@@ -2,7 +2,7 @@ import { type ErrorCode, ErrorCodes } from '@/types';
 
 export { type ErrorCode, ErrorCodes };
 
-export class IgnotiError extends Error {
+export class NymityError extends Error {
   constructor(
     message: string,
     public readonly code: ErrorCode,
@@ -11,6 +11,6 @@ export class IgnotiError extends Error {
     public readonly httpStatus?: number
   ) {
     super(message, cause ? { cause } : undefined);
-    this.name = 'IgnotiError';
+    this.name = 'NymityError';
   }
 }

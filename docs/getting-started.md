@@ -1,6 +1,6 @@
 # Getting Started
 
-This guide walks through deploying the Ignoti server and integrating the client SDK into a web app. By the end you
+This guide walks through deploying the Nymity server and integrating the client SDK into a web app. By the end you
 will have working registration, login, and account recovery.
 
 ## Prerequisites
@@ -16,8 +16,8 @@ will have working registration, login, and account recovery.
 Download the Docker Compose file and configure it for your domain:
 
 ```bash
-curl -O https://raw.githubusercontent.com/bobbysmith/ignoti/main/docker-compose.yml
-curl -O https://raw.githubusercontent.com/bobbysmith/ignoti/main/.env.example
+curl -O https://raw.githubusercontent.com/nymity/nymity/main/docker-compose.yml
+curl -O https://raw.githubusercontent.com/nymity/nymity/main/.env.example
 mv .env.example .env
 ```
 
@@ -30,7 +30,7 @@ RP_ID=myapp.com
 # The full origin your frontend is served from
 RP_ORIGIN=https://myapp.com
 
-# The public URL of this Ignoti server, the same value you pass to the SDK as backendUrl
+# The public URL of this Nymity server, the same value you pass to the SDK as backendUrl
 PUBLIC_URL=https://auth.myapp.com
 
 # Secret your backend presents when it verifies sessions. Generate with: openssl rand -base64 32
@@ -43,7 +43,7 @@ Start the stack:
 docker compose up -d
 ```
 
-Compose pulls the `ignoti/server` image from Docker Hub. To pin a version, add `IGNOTI_IMAGE=ignoti/server:v1.0.0`
+Compose pulls the `nymity/server` image from Docker Hub. To pin a version, add `NYMITY_IMAGE=nymity/server:v1.0.0`
 (or any released tag) to `.env`. The server starts on port `8787`. Database migrations run automatically on first
 boot.
 
@@ -51,30 +51,30 @@ boot.
 > exception is `localhost` during development). Over plain HTTP on any other host the browser
 > refuses to create or use passkeys.
 
-> For a full list of configuration options see the [environment variable reference](https://github.com/bobbysmith/ignoti#self-hosting).
+> For a full list of configuration options see the [environment variable reference](https://github.com/nymity/nymity#self-hosting).
 
 ---
 
 ## 2. Install the SDK
 
 ```bash
-npm install @ignoti/sdk
+npm install @nymity/sdk
 ```
 
 ---
 
 ## 3. Initialize
 
-Create a single `Ignoti` instance for your app and call `init()` before using any other method.
+Create a single `Nymity` instance for your app and call `init()` before using any other method.
 
 ```ts
-import { Ignoti } from '@ignoti/sdk';
+import { Nymity } from '@nymity/sdk';
 
-export const ignoti = new Ignoti({
+export const nymity = new Nymity({
   backendUrl: 'https://myapp.com:8787',
 });
 
-ignoti.init();
+nymity.init();
 ```
 
 `init()` is synchronous. Nothing is written to localStorage and no cookies are used. The only thing the SDK stores is
@@ -89,11 +89,11 @@ read it.
 to create a passkey.
 
 ```ts
-const { userId, deviceId, mnemonic } = await ignoti.createIdentity();
+const { userId, deviceId, mnemonic } = await nymity.createIdentity();
 ```
 
 **The mnemonic is the user's only recovery path.** Present it to the user immediately and prompt them to store it
-somewhere safe. Ignoti never stores it - once this screen is dismissed, it cannot be retrieved.
+somewhere safe. Nymity never stores it - once this screen is dismissed, it cannot be retrieved.
 
 ```ts
 // Example: show the mnemonic to the user before continuing
@@ -108,7 +108,7 @@ showMnemonicScreen(mnemonic); // your UI
 establishes a session.
 
 ```ts
-const { sessionId, expiresAt } = await ignoti.login();
+const { sessionId, expiresAt } = await nymity.login();
 ```
 
 Call `restoreSession()` on page load to resume the session from the session ID and key stored in IndexedDB, no
@@ -124,15 +124,15 @@ keeps the same key for its whole life, and the server only accepts signatures fr
 gone (site data cleared, or a browser that blocks IndexedDB), `restoreSession()` throws and the user logs in again.
 
 ```ts
-ignoti.init();
+nymity.init();
 
 try {
-  await ignoti.restoreSession();
+  await nymity.restoreSession();
 } catch {
   // no stored session, or session expired/revoked
 }
 
-const session = ignoti.getSession();
+const session = nymity.getSession();
 
 if (session) {
   renderApp(session.userId);
@@ -151,7 +151,7 @@ const restored = useRef(false);
 useEffect(() => {
   if (restored.current) return;
   restored.current = true;
-  ignoti.restoreSession().catch(() => {});
+  nymity.restoreSession().catch(() => {});
 }, []);
 ```
 
@@ -169,9 +169,9 @@ lost the device entirely.
 
 ```ts
 try {
-  await ignoti.restoreSession();
+  await nymity.restoreSession();
 } catch (err) {
-  if (err instanceof IgnotiError && err.code === ErrorCodes.NO_KEYS) {
+  if (err instanceof NymityError && err.code === ErrorCodes.NO_KEYS) {
     // no stored session, or the server rejected it: prompt for passkey
     renderLoginScreen();
     return;
@@ -189,7 +189,7 @@ to get pre-built headers to attach to each request.
 
 ```ts
 const url = 'https://api.myapp.com/api/protected?page=2';
-const headers = await ignoti.getSessionHeaders('GET', url);
+const headers = await nymity.getSessionHeaders('GET', url);
 
 const response = await fetch(url, { headers });
 ```
@@ -204,22 +204,22 @@ signature.
 
 ### Verify on your backend
 
-Your backend validates the headers with the `@ignoti/verify` package, which forwards them to your Ignoti
-server's verification endpoint. Ignoti runs the full check - signature, session state, timestamp window, and
+Your backend validates the headers with the `@nymity/verify` package, which forwards them to your Nymity
+server's verification endpoint. Nymity runs the full check - signature, session state, timestamp window, and
 nonce replay - and tells you who the request came from.
 
 ```bash
-npm install @ignoti/verify
+npm install @nymity/verify
 ```
 
 ```ts
-import { IgnotiVerifier } from '@ignoti/verify';
+import { NymityVerifier } from '@nymity/verify';
 
-const verifier = new IgnotiVerifier({
-  serverUrl: 'https://your-ignoti-server.example.com',
+const verifier = new NymityVerifier({
+  serverUrl: 'https://your-nymity-server.example.com',
   // The public URL of this backend, as the browser addresses it
   publicUrl: 'https://api.myapp.com',
-  // The Ignoti server's INTROSPECTION_SECRET
+  // The Nymity server's INTROSPECTION_SECRET
   introspectionSecret: process.env.INTROSPECTION_SECRET,
 });
 
@@ -227,8 +227,8 @@ const verifier = new IgnotiVerifier({
 app.use('/api', verifier.expressMiddleware());
 
 app.get('/api/feed', (req, res) => {
-  // req.ignoti = { sessionId, userId, deviceId, expiresAt }
-  res.json({ feed: loadFeedFor(req.ignoti.userId) });
+  // req.nymity = { sessionId, userId, deviceId, expiresAt }
+  res.json({ feed: loadFeedFor(req.nymity.userId) });
 });
 ```
 
@@ -236,7 +236,7 @@ Fastify users get a preHandler instead:
 
 ```ts
 app.get('/feed', { preHandler: [verifier.fastifyPreHandler()] }, async req => {
-  return { feed: await loadFeedFor(req.ignoti.userId) };
+  return { feed: await loadFeedFor(req.nymity.userId) };
 });
 ```
 
@@ -244,7 +244,7 @@ For other frameworks, call `verifier.verify({ method, url, headers })` directly,
 path and query string, starting with `/` (it throws a `TypeError` for a full URL) - it returns
 `{ valid: true, userId, deviceId, sessionId, expiresAt }` or `{ valid: false, error }`.
 
-Under the hood this is one POST to your Ignoti server's `POST /api/sessions/verify` endpoint
+Under the hood this is one POST to your Nymity server's `POST /api/sessions/verify` endpoint
 (RFC 7662-style introspection), so it works from any language - send `Authorization: Bearer <INTROSPECTION_SECRET>`,
 forward `{ method, url, authorization, nonce, timestamp, signature }` and read the same JSON back. `url` is the full URL the client requested, built
 from your backend's configured public URL plus the request path and query. Do not build it from the `Host`
@@ -266,7 +266,7 @@ If a user loses access to their device, they can register a new one using their 
 ```ts
 const mnemonic = promptUserForMnemonic(); // your UI
 
-const { userId, deviceId } = await ignoti.recoverIdentity(mnemonic);
+const { userId, deviceId } = await nymity.recoverIdentity(mnemonic);
 ```
 
 Recovery registers a new passkey for the existing account. The `userId` returned is the same as the original - the
@@ -279,14 +279,14 @@ account is preserved.
 List all active devices for the authenticated user:
 
 ```ts
-const devices = await ignoti.getDevices();
+const devices = await nymity.getDevices();
 // [{ id, credentialId, deviceName, createdAt, lastUsedAt }, ...]
 ```
 
 Revoke a device using the mnemonic. This immediately invalidates all sessions on that device:
 
 ```ts
-await ignoti.revokeDevice(deviceId, mnemonic, userId, credentialId);
+await nymity.revokeDevice(deviceId, mnemonic, userId, credentialId);
 ```
 
 `userId` and `credentialId` are available from `createIdentity()`, `recoverIdentity()`, or a prior `getDevices()` call.
@@ -298,14 +298,14 @@ await ignoti.revokeDevice(deviceId, mnemonic, userId, credentialId);
 List all active sessions for the authenticated user:
 
 ```ts
-const sessions = await ignoti.getSessions();
+const sessions = await nymity.getSessions();
 // [{ id, deviceId, createdAt, lastUsedAt, expiresAt, isCurrent }, ...]
 ```
 
 Revoke a specific session without revoking the device:
 
 ```ts
-await ignoti.revokeSession(targetSessionId);
+await nymity.revokeSession(targetSessionId);
 ```
 
 Revoking the current session is equivalent to logging out - the in-memory session is cleared automatically.
@@ -316,7 +316,7 @@ Revoking the current session is equivalent to logging out - the in-memory sessio
 
 ```ts
 try {
-  await ignoti.logout();
+  await nymity.logout();
   renderLoginScreen();
 } catch (err) {
   // logout did not complete, the user is still logged in
@@ -325,22 +325,22 @@ try {
 ```
 
 The session is revoked server-side, and only then is the session key deleted and `onSessionChange(null)` fired. If the server call fails, the error is thrown and the session is left intact and the
-user stays logged in. Ignoti does not hide the failure or clear state optimistically; handle the error and retry if
+user stays logged in. Nymity does not hide the failure or clear state optimistically; handle the error and retry if
 you want. Only treat the user as logged out after `logout()` resolves.
 
 ---
 
 ## Error handling
 
-All SDK methods throw a `IgnotiError` on failure. Each error has a `code` property for programmatic handling.
+All SDK methods throw a `NymityError` on failure. Each error has a `code` property for programmatic handling.
 
 ```ts
-import { IgnotiError, ErrorCodes } from '@ignoti/sdk';
+import { NymityError, ErrorCodes } from '@nymity/sdk';
 
 try {
-  await ignoti.login();
+  await nymity.login();
 } catch (err) {
-  if (err instanceof IgnotiError) {
+  if (err instanceof NymityError) {
     switch (err.code) {
       case ErrorCodes.NO_KEYS:
         // no active session

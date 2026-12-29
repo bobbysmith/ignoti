@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CoreApiClient } from '@/api/core.ts';
-import { ErrorCodes, IgnotiError } from '@/core/errors.ts';
+import { ErrorCodes, NymityError } from '@/core/errors.ts';
 
 const BASE_URL = 'http://localhost:3000';
 const API_TEST_PATH = '/api/test';
@@ -36,32 +36,32 @@ describe('code api', () => {
     });
 
     it('rejects plain http on non-localhost', () => {
-      expect(() => makeClient({ baseUrl: 'http://api.example.com' })).toThrow(IgnotiError);
+      expect(() => makeClient({ baseUrl: 'http://api.example.com' })).toThrow(NymityError);
     });
 
     it('rejects missing baseUrl', () => {
-      expect(() => makeClient({ baseUrl: '' })).toThrow(IgnotiError);
+      expect(() => makeClient({ baseUrl: '' })).toThrow(NymityError);
     });
 
     it('rejects invalid URL format', () => {
-      expect(() => makeClient({ baseUrl: 'not-a-url' })).toThrow(IgnotiError);
+      expect(() => makeClient({ baseUrl: 'not-a-url' })).toThrow(NymityError);
     });
 
     it('rejects timeout <= 0', () => {
-      expect(() => makeClient({ timeout: 0 })).toThrow(IgnotiError);
-      expect(() => makeClient({ timeout: -1 })).toThrow(IgnotiError);
+      expect(() => makeClient({ timeout: 0 })).toThrow(NymityError);
+      expect(() => makeClient({ timeout: -1 })).toThrow(NymityError);
     });
 
     it('rejects timeout > 300000', () => {
-      expect(() => makeClient({ timeout: 300_001 })).toThrow(IgnotiError);
+      expect(() => makeClient({ timeout: 300_001 })).toThrow(NymityError);
     });
 
     it('rejects retryAttempts < 1', () => {
-      expect(() => makeClient({ retryAttempts: 0 })).toThrow(IgnotiError);
+      expect(() => makeClient({ retryAttempts: 0 })).toThrow(NymityError);
     });
 
     it('rejects retryAttempts > 10', () => {
-      expect(() => makeClient({ retryAttempts: 11 })).toThrow(IgnotiError);
+      expect(() => makeClient({ retryAttempts: 11 })).toThrow(NymityError);
     });
 
     it('strips trailing slash from baseUrl', async () => {
@@ -81,11 +81,11 @@ describe('code api', () => {
       expect(result).toEqual({ userId: 'abc' });
     });
 
-    it('throws IgnotiError on 4xx without retry', async () => {
+    it('throws NymityError on 4xx without retry', async () => {
       const client = makeClient({ retryAttempts: 3 });
       const fetch = mockFetch(400, { error: 'invalid_input', message: 'bad' });
       vi.stubGlobal('fetch', fetch);
-      await expect(client.makeRequest('POST', API_TEST_PATH, {})).rejects.toThrow(IgnotiError);
+      await expect(client.makeRequest('POST', API_TEST_PATH, {})).rejects.toThrow(NymityError);
       expect(fetch).toHaveBeenCalledTimes(1);
     });
 
@@ -94,7 +94,7 @@ describe('code api', () => {
       vi.stubGlobal('fetch', mockFetch(400, { error: 'invalid_or_expired_challenge' }));
       const err = (await client
         .makeRequest('POST', API_TEST_PATH, {})
-        .catch(e => e)) as IgnotiError;
+        .catch(e => e)) as NymityError;
       expect(err.code).toBe(ErrorCodes.INVALID_CHALLENGE);
       expect(err.httpStatus).toBe(400);
     });
@@ -104,7 +104,7 @@ describe('code api', () => {
       vi.stubGlobal('fetch', mockFetch(401, { error: 'invalid_root_signature' }));
       const err = (await client
         .makeRequest('DELETE', '/api/devices/abc', {})
-        .catch(e => e)) as IgnotiError;
+        .catch(e => e)) as NymityError;
       expect(err.code).toBe(ErrorCodes.INVALID_SIGNATURE);
     });
 
@@ -113,15 +113,15 @@ describe('code api', () => {
       vi.stubGlobal('fetch', mockFetch(400, { error: 'invalid_input' }));
       const err = (await client
         .makeRequest('POST', API_TEST_PATH, {})
-        .catch(e => e)) as IgnotiError;
+        .catch(e => e)) as NymityError;
       expect(err.code).toBe(ErrorCodes.API_ERROR);
     });
 
-    it('throws IgnotiError on 5xx and retries', async () => {
+    it('throws NymityError on 5xx and retries', async () => {
       const client = makeClient({ retryAttempts: 3 });
       const fetch = mockFetch(500, { error: 'server_error', message: 'oops' });
       vi.stubGlobal('fetch', fetch);
-      await expect(client.makeRequest('POST', API_TEST_PATH, {})).rejects.toThrow(IgnotiError);
+      await expect(client.makeRequest('POST', API_TEST_PATH, {})).rejects.toThrow(NymityError);
       expect(fetch).toHaveBeenCalledTimes(3);
     });
 
@@ -154,7 +154,7 @@ describe('code api', () => {
       vi.stubGlobal('fetch', fetchMock);
 
       const assertion = expect(client.makeRequest('GET', API_TEST_PATH)).rejects.toThrow(
-        IgnotiError
+        NymityError
       );
       await vi.runAllTimersAsync();
       await assertion;
@@ -176,7 +176,7 @@ describe('code api', () => {
       expect(fetchMock).toHaveBeenCalledTimes(3);
     });
 
-    it('throws IgnotiError on timeout (AbortError)', async () => {
+    it('throws NymityError on timeout (AbortError)', async () => {
       const client = makeClient({ timeout: 100 });
       vi.stubGlobal(
         'fetch',
@@ -210,18 +210,18 @@ describe('code api', () => {
     it('wraps non-Error fetch rejections', async () => {
       const client = makeClient({ retryAttempts: 1 });
       vi.stubGlobal('fetch', vi.fn().mockRejectedValue('network down'));
-      await expect(client.makeRequest('GET', API_TEST_PATH)).rejects.toThrow(IgnotiError);
+      await expect(client.makeRequest('GET', API_TEST_PATH)).rejects.toThrow(NymityError);
     });
 
     it('throws on invalid path', async () => {
       const client = makeClient();
-      await expect(client.makeRequest('GET', '')).rejects.toThrow(IgnotiError);
-      await expect(client.makeRequest('GET', 'no-leading-slash')).rejects.toThrow(IgnotiError);
+      await expect(client.makeRequest('GET', '')).rejects.toThrow(NymityError);
+      await expect(client.makeRequest('GET', 'no-leading-slash')).rejects.toThrow(NymityError);
     });
 
     it('throws on invalid HTTP method', async () => {
       const client = makeClient();
-      await expect(client.makeRequest('CONNECT', API_TEST_PATH)).rejects.toThrow(IgnotiError);
+      await expect(client.makeRequest('CONNECT', API_TEST_PATH)).rejects.toThrow(NymityError);
     });
 
     it('throws on forbidden header', async () => {
@@ -229,7 +229,7 @@ describe('code api', () => {
       vi.stubGlobal('fetch', mockFetch(200, {}));
       await expect(
         client.makeRequest('GET', API_TEST_PATH, undefined, { host: 'evil.com' })
-      ).rejects.toThrow(IgnotiError);
+      ).rejects.toThrow(NymityError);
     });
 
     it('throws on header with CR/LF (injection guard)', async () => {
@@ -239,7 +239,7 @@ describe('code api', () => {
         client.makeRequest('GET', API_TEST_PATH, undefined, {
           'x-custom': 'val\r\nInjected: header',
         })
-      ).rejects.toThrow(IgnotiError);
+      ).rejects.toThrow(NymityError);
     });
 
     it('throws when request body exceeds size limit', async () => {
@@ -247,11 +247,11 @@ describe('code api', () => {
       vi.stubGlobal('fetch', mockFetch(200, {}));
       const bigPayload = { data: 'x'.repeat(1024 * 1024 + 1) };
       await expect(client.makeRequest('POST', API_TEST_PATH, bigPayload)).rejects.toThrow(
-        IgnotiError
+        NymityError
       );
     });
 
-    it('throws IgnotiError when response JSON is unparseable', async () => {
+    it('throws NymityError when response JSON is unparseable', async () => {
       const client = makeClient();
       vi.stubGlobal(
         'fetch',
@@ -262,7 +262,7 @@ describe('code api', () => {
           json: () => Promise.reject(new Error('bad json')),
         })
       );
-      await expect(client.makeRequest('GET', API_TEST_PATH)).rejects.toThrow(IgnotiError);
+      await expect(client.makeRequest('GET', API_TEST_PATH)).rejects.toThrow(NymityError);
     });
 
     it('throws when path exceeds MAX_PATH_LENGTH', async () => {
@@ -276,7 +276,7 @@ describe('code api', () => {
       vi.stubGlobal('fetch', mockFetch(200, {}));
       await expect(
         client.makeRequest('GET', API_TEST_PATH, undefined, { 'bad header': 'value' })
-      ).rejects.toThrow(IgnotiError);
+      ).rejects.toThrow(NymityError);
     });
 
     it('throws on header value exceeding max length', async () => {
@@ -284,7 +284,7 @@ describe('code api', () => {
       vi.stubGlobal('fetch', mockFetch(200, {}));
       await expect(
         client.makeRequest('GET', API_TEST_PATH, undefined, { 'x-custom': 'x'.repeat(4097) })
-      ).rejects.toThrow(IgnotiError);
+      ).rejects.toThrow(NymityError);
     });
 
     it('throws on circular reference in body (safeStringify catch)', async () => {
@@ -293,7 +293,7 @@ describe('code api', () => {
       const circular: Record<string, unknown> = {};
       circular.self = circular;
       await expect(client.makeRequest('POST', API_TEST_PATH, circular)).rejects.toThrow(
-        IgnotiError
+        NymityError
       );
     });
 
@@ -337,8 +337,8 @@ describe('code api', () => {
           json: () => Promise.reject(new Error('not json')),
         })
       );
-      const err = (await client.makeRequest('GET', API_TEST_PATH).catch(e => e)) as IgnotiError;
-      expect(err).toBeInstanceOf(IgnotiError);
+      const err = (await client.makeRequest('GET', API_TEST_PATH).catch(e => e)) as NymityError;
+      expect(err).toBeInstanceOf(NymityError);
       expect(err.message).toContain('Service Unavailable');
     });
 
@@ -354,8 +354,8 @@ describe('code api', () => {
           json: () => Promise.resolve({}),
         })
       );
-      const err = (await client.makeRequest('GET', API_TEST_PATH).catch(e => e)) as IgnotiError;
-      expect(err).toBeInstanceOf(IgnotiError);
+      const err = (await client.makeRequest('GET', API_TEST_PATH).catch(e => e)) as NymityError;
+      expect(err).toBeInstanceOf(NymityError);
       expect(err.message).toContain('HTTP 422');
     });
 
@@ -371,8 +371,8 @@ describe('code api', () => {
           json: () => Promise.reject(new Error('malformed')),
         })
       );
-      const err = (await client.makeRequest('GET', API_TEST_PATH).catch(e => e)) as IgnotiError;
-      expect(err).toBeInstanceOf(IgnotiError);
+      const err = (await client.makeRequest('GET', API_TEST_PATH).catch(e => e)) as NymityError;
+      expect(err).toBeInstanceOf(NymityError);
       expect(err.message).toContain('Internal Server Error');
     });
 
@@ -389,7 +389,7 @@ describe('code api', () => {
           json: () => Promise.resolve({ error: longMessage }),
         })
       );
-      const err = (await client.makeRequest('GET', API_TEST_PATH).catch(e => e)) as IgnotiError;
+      const err = (await client.makeRequest('GET', API_TEST_PATH).catch(e => e)) as NymityError;
       expect(err.message).toMatch(/^x{500}\.\.\.$/);
     });
 
@@ -406,7 +406,7 @@ describe('code api', () => {
   describe('onUnauthorized interceptor', () => {
     afterEach(() => vi.unstubAllGlobals());
 
-    const SESSION_HEADERS = { Authorization: 'Ignoti-Session sess-1' };
+    const SESSION_HEADERS = { Authorization: 'Nymity-Session sess-1' };
 
     function makeClientWithInterceptor(onUnauthorized: (sessionId: string) => Promise<void>) {
       return new CoreApiClient({ baseUrl: BASE_URL, retryAttempts: 1, onUnauthorized });
@@ -420,8 +420,8 @@ describe('code api', () => {
 
       const err = (await client
         .makeRequest('GET', '/api/devices', undefined, SESSION_HEADERS)
-        .catch(e => e)) as IgnotiError;
-      expect(err).toBeInstanceOf(IgnotiError);
+        .catch(e => e)) as NymityError;
+      expect(err).toBeInstanceOf(NymityError);
       expect(err.httpStatus).toBe(401);
       expect(onUnauthorized).toHaveBeenCalledWith('sess-1');
       expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -438,7 +438,7 @@ describe('code api', () => {
       vi.stubGlobal('fetch', mockFetch(401, { error: 'session_revoked' }));
 
       await expect(client.makeRequest(method, path, undefined, SESSION_HEADERS)).rejects.toThrow(
-        IgnotiError
+        NymityError
       );
       expect(onUnauthorized).toHaveBeenCalledWith('sess-1');
     });
@@ -448,7 +448,7 @@ describe('code api', () => {
       const client = makeClientWithInterceptor(onUnauthorized);
       vi.stubGlobal('fetch', mockFetch(401, { error: 'missing_session_headers' }));
 
-      await expect(client.makeRequest('GET', '/api/devices')).rejects.toThrow(IgnotiError);
+      await expect(client.makeRequest('GET', '/api/devices')).rejects.toThrow(NymityError);
       expect(onUnauthorized).not.toHaveBeenCalled();
     });
 
@@ -459,7 +459,7 @@ describe('code api', () => {
 
       const err = (await client
         .makeRequest('GET', '/api/devices', undefined, SESSION_HEADERS)
-        .catch(e => e)) as IgnotiError;
+        .catch(e => e)) as NymityError;
       expect(err.code).toBe('CLOCK_SKEW');
       expect(onUnauthorized).not.toHaveBeenCalled();
     });
@@ -495,10 +495,10 @@ describe('code api', () => {
 
       const settled = client.makeRequest(method, path, undefined, SESSION_HEADERS).catch(e => e);
       await vi.runAllTimersAsync();
-      const err = (await settled) as IgnotiError;
+      const err = (await settled) as NymityError;
       vi.useRealTimers();
 
-      expect(err).toBeInstanceOf(IgnotiError);
+      expect(err).toBeInstanceOf(NymityError);
       expect(err.code).toBe(ErrorCodes.API_ERROR);
       expect(err.httpStatus).toBeUndefined();
       expect(err.message).toContain('already received this request');
@@ -513,7 +513,7 @@ describe('code api', () => {
 
       const err = (await client
         .makeRequest('GET', '/api/devices', undefined, SESSION_HEADERS)
-        .catch(e => e)) as IgnotiError;
+        .catch(e => e)) as NymityError;
       expect(err.code).toBe(ErrorCodes.API_ERROR);
       expect(err.httpStatus).toBeUndefined();
       expect(onUnauthorized).not.toHaveBeenCalled();
@@ -535,7 +535,7 @@ describe('code api', () => {
         .makeRequest('GET', '/api/devices', undefined, SESSION_HEADERS)
         .catch(e => e);
       await vi.runAllTimersAsync();
-      const err = (await settled) as IgnotiError;
+      const err = (await settled) as NymityError;
       vi.useRealTimers();
 
       expect(err.httpStatus).toBe(401);
@@ -547,7 +547,7 @@ describe('code api', () => {
       const fetchMock = mockFetch(401, { error: 'unauthorized' });
       vi.stubGlobal('fetch', fetchMock);
 
-      await expect(client.makeRequest('GET', API_TEST_PATH)).rejects.toThrow(IgnotiError);
+      await expect(client.makeRequest('GET', API_TEST_PATH)).rejects.toThrow(NymityError);
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
@@ -556,7 +556,7 @@ describe('code api', () => {
       const client = makeClientWithInterceptor(onUnauthorized);
       vi.stubGlobal('fetch', mockFetch(401, { error: 'unauthorized' }));
 
-      await expect(client.makeRequest('POST', '/api/auth/login', {})).rejects.toThrow(IgnotiError);
+      await expect(client.makeRequest('POST', '/api/auth/login', {})).rejects.toThrow(NymityError);
       expect(onUnauthorized).not.toHaveBeenCalled();
     });
 
@@ -567,7 +567,7 @@ describe('code api', () => {
 
       const err = (await client
         .makeRequest('POST', '/api/auth/register/device', {})
-        .catch(e => e)) as IgnotiError;
+        .catch(e => e)) as NymityError;
       expect(err.message).toBe('invalid_root_signature');
       expect(onUnauthorized).not.toHaveBeenCalled();
     });
@@ -579,7 +579,7 @@ describe('code api', () => {
 
       await expect(
         client.makeRequest('DELETE', '/api/devices/00000000-0000-0000-0000-000000000000', {})
-      ).rejects.toThrow(IgnotiError);
+      ).rejects.toThrow(NymityError);
       expect(onUnauthorized).not.toHaveBeenCalled();
     });
 

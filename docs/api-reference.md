@@ -4,13 +4,13 @@
 
 ## Setup
 
-### `new Ignoti(options)`
+### `new Nymity(options)`
 
-Creates a Ignoti instance. One instance per app.
+Creates a Nymity instance. One instance per app.
 
 ```ts
-const ignoti = new Ignoti({
-  backendUrl: 'https://your-ignoti-server.example.com',
+const nymity = new Nymity({
+  backendUrl: 'https://your-nymity-server.example.com',
 });
 ```
 
@@ -18,32 +18,32 @@ const ignoti = new Ignoti({
 
 | Name                | Type     | Required | Description                                                                                       |
 |---------------------|----------|----------|---------------------------------------------------------------------------------------------------|
-| `backendUrl`        | `string` | yes      | Base URL of your Ignoti server                                                                   |
+| `backendUrl`        | `string` | yes      | Base URL of your Nymity server                                                                   |
 | `defaultDeviceName` | `string` | no       | Human-readable name for newly registered devices. If omitted, the SDK guesses from the user agent |
 | `apiClientOptions`  | `object` | no       | Low-level HTTP client options: `timeout` (ms), `retryAttempts` (see [Retries](#retries))         |
 
 ---
 
-### `ignoti.init()`
+### `nymity.init()`
 
 Marks the instance as initialized. Must be called before any method that touches identity or session state; those throw `NOT_INITIALIZED` if called first. The exception is `onSessionChange()`, which is designed to be registered before `init()` so you do not miss the initial session transition.
 
 ```ts
-ignoti.init();
+nymity.init();
 ```
 
 Returns: `void`
 
 ---
 
-### `ignoti.onSessionChange(callback)`
+### `nymity.onSessionChange(callback)`
 
 Registers a callback that fires on every session transition. The callback is **not** invoked on registration with the current state - it only fires on subsequent transitions. Register it before your first `restoreSession()`/`login()` call so you do not miss that first transition.
 
 Only one callback is held: calling `onSessionChange` again replaces the previous callback rather than adding a second subscriber. Register it once.
 
 ```ts
-ignoti.onSessionChange(session => {
+nymity.onSessionChange(session => {
   if (session) {
     // logged in
   } else {
@@ -67,12 +67,12 @@ Returns: `void`
 
 ## Identity
 
-### `ignoti.createIdentity()`
+### `nymity.createIdentity()`
 
 Creates a new user identity. Generates a 12-word mnemonic, derives a root keypair, and registers a passkey on the current device. Does not create a session - call `login()` afterward to authenticate.
 
 ```ts
-const { mnemonic, userId, deviceId } = await ignoti.createIdentity();
+const { mnemonic, userId, deviceId } = await nymity.createIdentity();
 // show mnemonic to user - it will not be shown again
 ```
 
@@ -86,13 +86,13 @@ Throws:
 
 ---
 
-### `ignoti.recoverIdentity(mnemonic)`
+### `nymity.recoverIdentity(mnemonic)`
 
 Recovers an existing identity on a new device using the 12-word recovery phrase. Registers the current device's passkey under the existing account. Does not create a session - call `login()` after.
 
 ```ts
-await ignoti.recoverIdentity(words.join(' '));
-const session = await ignoti.login();
+await nymity.recoverIdentity(words.join(' '));
+const session = await nymity.login();
 ```
 
 **Parameters**
@@ -113,7 +113,7 @@ A wrong or unknown recovery phrase throws `INVALID_INPUT` before any passkey pro
 
 ---
 
-### `ignoti.recoverAndLogin(mnemonic)`
+### `nymity.recoverAndLogin(mnemonic)`
 
 Convenience method that calls `recoverIdentity()` then `login()` in sequence.
 
@@ -131,12 +131,12 @@ Throws: same as `recoverIdentity()` and `login()`
 
 ## Authentication
 
-### `ignoti.login()`
+### `nymity.login()`
 
 Authenticates with the registered passkey on this device. Prompts the user to verify with biometric or PIN, generates a non-extractable session keypair, binds it to the server, and stores it in IndexedDB so the session can be restored after a reload.
 
 ```ts
-const session = await ignoti.login();
+const session = await nymity.login();
 ```
 
 Returns: `Promise<SessionInfo>`
@@ -149,7 +149,7 @@ Throws:
 
 ---
 
-### `ignoti.logout()`
+### `nymity.logout()`
 
 Revokes the current session on the server, then clears local state and fires `onSessionChange(null)`. Local state is cleared **only after** the server confirms revocation. If the server call fails, the error is thrown and the session is left intact: the user stays logged in. Nothing is hidden: handle the error and decide whether to retry (calling `logout()` again). Await success before showing a logged-out UI.
 
@@ -157,7 +157,7 @@ No-op if not logged in.
 
 ```ts
 try {
-  await ignoti.logout();
+  await nymity.logout();
   // logged out: server session revoked, session key deleted
 } catch (err) {
   // still logged in: revocation did not complete; surface and offer retry
@@ -172,7 +172,7 @@ Throws:
 
 ---
 
-### `ignoti.restoreSession()`
+### `nymity.restoreSession()`
 
 Restores a session after a page reload using the session ID and keypair stored in IndexedDB at login. It makes one signed `GET /api/sessions/current` request to confirm the session is still live. The session keeps the same key; no new key is generated. Throws `NO_KEYS` without contacting the server when nothing is stored (site data cleared, or IndexedDB unavailable), in which case the user logs in again. Concurrent calls within a page are single-flighted (they share one request), so calling it more than once is safe.
 
@@ -184,7 +184,7 @@ const restored = useRef(false);
 useEffect(() => {
   if (restored.current) return;
   restored.current = true;
-  ignoti.restoreSession().catch(() => {});
+  nymity.restoreSession().catch(() => {});
 }, []);
 ```
 
@@ -200,12 +200,12 @@ Throws:
 
 ## Session
 
-### `ignoti.getSession()`
+### `nymity.getSession()`
 
 Returns the current session info, or `null` if not authenticated. Synchronous. If the in-memory session has passed its expiry, it is cleared on this call: `getSession()` returns `null` and `onSessionChange` fires once with `null`.
 
 ```ts
-const session = ignoti.getSession();
+const session = nymity.getSession();
 if (session) {
   console.log(session.userId);
 }
@@ -215,7 +215,7 @@ Returns: `SessionInfo | null`
 
 ---
 
-### `ignoti.isSessionExpired()`
+### `nymity.isSessionExpired()`
 
 Returns `true` if the current session has passed its expiry time, or if there is no session. Synchronous.
 
@@ -223,19 +223,19 @@ Returns: `boolean`
 
 ---
 
-### `ignoti.getSessionHeaders(method, url)`
+### `nymity.getSessionHeaders(method, url)`
 
 Returns signed headers to attach to an authenticated request to your backend. The signature covers the method and the full URL (host, path, and query string), so the headers are only valid for that exact request. The request body is not covered.
 
 ```ts
 const url = 'https://api.example.com/api/feed?page=2';
-const headers = await ignoti.getSessionHeaders('GET', url);
+const headers = await nymity.getSessionHeaders('GET', url);
 const res = await fetch(url, { headers });
 ```
 
 Throws `NO_KEYS` once the session has passed its expiry; the user logs in again. Do not cache the result - each call generates a fresh signature with a unique nonce.
 
-Your backend validates these headers by forwarding them to the Ignoti server's `POST /api/sessions/verify` endpoint, which returns the authenticated `userId` on success. See [getting started, section 7](./getting-started.md#7-make-authenticated-requests) for a full example.
+Your backend validates these headers by forwarding them to the Nymity server's `POST /api/sessions/verify` endpoint, which returns the authenticated `userId` on success. See [getting started, section 7](./getting-started.md#7-make-authenticated-requests) for a full example.
 
 **Parameters**
 
@@ -254,7 +254,7 @@ Throws:
 
 ## Devices
 
-### `ignoti.getDevices()`
+### `nymity.getDevices()`
 
 Returns the list of active devices registered to the current user.
 
@@ -268,12 +268,12 @@ Throws:
 
 ---
 
-### `ignoti.revokeDevice(deviceId, mnemonic, userId, credentialId)`
+### `nymity.revokeDevice(deviceId, mnemonic, userId, credentialId)`
 
 Revokes a device and all its active sessions atomically. Authorized entirely by the recovery mnemonic (a root-key signature), so it does **not** require an active session - a user who has lost access to all their sessions can still revoke a device. Revoking the current device clears local state and fires `onSessionChange`.
 
 ```ts
-await ignoti.revokeDevice(device.id, mnemonic, session.userId, device.credentialId);
+await nymity.revokeDevice(device.id, mnemonic, session.userId, device.credentialId);
 ```
 
 **Parameters**
@@ -297,7 +297,7 @@ Throws:
 
 ## Sessions
 
-### `ignoti.getSessions()`
+### `nymity.getSessions()`
 
 Returns the list of active sessions for the current user across all devices.
 
@@ -311,7 +311,7 @@ Throws:
 
 ---
 
-### `ignoti.revokeSession(sessionId)`
+### `nymity.revokeSession(sessionId)`
 
 Revokes a single session without affecting the device's passkey. Revoking the current session clears local state and fires `onSessionChange`.
 
@@ -332,12 +332,12 @@ Throws:
 
 ---
 
-### `ignoti.revokeAllSessions()`
+### `nymity.revokeAllSessions()`
 
 Revokes every active session for the current user across all devices, including this one. Devices remain registered so the user can log back in with any of their passkeys. Clears local state and fires `onSessionChange` with `null`.
 
 ```ts
-await ignoti.revokeAllSessions();
+await nymity.revokeAllSessions();
 ```
 
 Returns: `Promise<void>`
@@ -355,15 +355,15 @@ Throws:
 Types are exported from the main entry or the dedicated types entry:
 
 ```ts
-import type { SessionInfo, DeviceInfo, SessionListItem } from '@ignoti/sdk';
+import type { SessionInfo, DeviceInfo, SessionListItem } from '@nymity/sdk';
 // or
-import type { SessionInfo, DeviceInfo, SessionListItem } from 'ignoti/types';
+import type { SessionInfo, DeviceInfo, SessionListItem } from 'nymity/types';
 ```
 
-### `IgnotiOptions`
+### `NymityOptions`
 
 ```ts
-type IgnotiOptions = {
+type NymityOptions = {
   backendUrl: string;
   defaultDeviceName?: string;
   apiClientOptions?: {
@@ -428,12 +428,12 @@ type SessionListItem = {
 };
 ```
 
-### `IgnotiError`
+### `NymityError`
 
-All SDK methods throw `IgnotiError` on failure.
+All SDK methods throw `NymityError` on failure.
 
 ```ts
-class IgnotiError extends Error {
+class NymityError extends Error {
   code: ErrorCode;
   httpStatus?: number; // populated for API_ERROR only
 }
