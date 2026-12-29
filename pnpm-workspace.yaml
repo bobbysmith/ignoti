@@ -6,3 +6,7 @@ packages:
 # which pnpm already installs from the platform package.
 allowBuilds:
   esbuild: false
+
+# GHSA-rfgr-cjwv-66j6: @microsoft/api-extractor pins semver ~7.7.4. Remove once it allows 7.8.6.
+overrides:
+  semver@<7.8.6: ^7.8.6
