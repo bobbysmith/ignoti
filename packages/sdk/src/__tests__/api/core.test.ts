@@ -185,6 +185,28 @@ describe('code api', () => {
       await expect(client.makeRequest('GET', API_TEST_PATH)).rejects.toThrow('timed out');
     });
 
+    it('aborts a hung request when the timeout elapses', async () => {
+      vi.useFakeTimers();
+      const client = makeClient({ timeout: 100 });
+      const fetchMock = vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () =>
+              reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+            );
+          })
+      );
+      vi.stubGlobal('fetch', fetchMock);
+
+      const assertion = expect(client.makeRequest('GET', API_TEST_PATH)).rejects.toThrow(
+        'timed out'
+      );
+      await vi.advanceTimersByTimeAsync(100);
+      await assertion;
+      expect(fetchMock.mock.calls[0]?.[1].signal?.aborted).toBe(true);
+      vi.useRealTimers();
+    });
+
     it('wraps non-Error fetch rejections', async () => {
       const client = makeClient({ retryAttempts: 1 });
       vi.stubGlobal('fetch', vi.fn().mockRejectedValue('network down'));
