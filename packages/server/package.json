@@ -9,7 +9,7 @@
     "dev": "tsx watch --env-file=.env.local src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "test": "vitest run",
+    "test": "vitest run --coverage",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "db:migrate": "tsx --env-file=.env.local src/db/migrate.ts",
