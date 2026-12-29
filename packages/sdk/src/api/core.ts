@@ -229,6 +229,8 @@ export class CoreApiClient {
     // POST and PATCH are not idempotent. Retrying them is safe here because
     // every Ignoti mutation is guarded server-side by a single-use challenge
     // or a unique constraint, so a duplicate request is rejected, not applied.
+    // A rejected duplicate of a signed request comes back as a used nonce,
+    // which says nothing about the session and must not end it.
 
     const retryDelay = (attempt: number) =>
       new Promise<void>(resolve =>
@@ -248,6 +250,14 @@ export class CoreApiClient {
 
       if (outcome.kind === 'value') {
         return outcome.value;
+      }
+
+      if (outcome.kind === 'replayed') {
+        throw new IgnotiError(
+          ERROR_MESSAGES.REQUEST_ALREADY_RECEIVED,
+          ErrorCodes.API_ERROR,
+          lastError ?? outcome.error
+        );
       }
 
       if (outcome.kind === 'unauthorized') {
@@ -284,6 +294,7 @@ export class CoreApiClient {
   ): Promise<
     | { kind: 'value'; value: T }
     | { kind: 'unauthorized'; error: IgnotiError }
+    | { kind: 'replayed'; error: IgnotiError }
     | { kind: 'retry'; error: Error }
   > {
     const controller = new AbortController();
@@ -331,6 +342,15 @@ export class CoreApiClient {
           new Error(`HTTP ${response.status}`),
           response.status
         );
+
+        // The server already accepted a request with this nonce: an earlier
+        // attempt reached it and its response was lost. The session is fine.
+        if (
+          ignotiError.httpStatus === HTTP_STATUS.UNAUTHORIZED &&
+          errorData.error === SERVER_ERROR_CODES.SESSION_NONCE_USED
+        ) {
+          return { kind: 'replayed', error: ignotiError };
+        }
 
         if (ignotiError.httpStatus === HTTP_STATUS.UNAUTHORIZED) {
           return { kind: 'unauthorized', error: ignotiError };

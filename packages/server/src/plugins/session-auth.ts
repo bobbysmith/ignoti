@@ -6,6 +6,7 @@ import { config } from '../config.js';
 import {
   AUTH_HEADERS,
   ERROR_CODES,
+  NONCE_RETENTION_MARGIN_SECONDS,
   SESSION_AUTH_SCHEME,
   SESSION_SIG_TOLERANCE_SECONDS,
   type ServerErrorCode,
@@ -144,11 +145,13 @@ export async function verifySessionAuth(
   // nonce rows. The primary-key insert is atomic, so concurrent duplicates
   // cannot both succeed, on this instance or any other.
   //
-  // Anchored on max(now, iat): iat may be up to the tolerance in the future, so a
-  // future-dated request stays replayable until iat + tolerance. Expiring on now +
-  // tolerance would let GC drop the row while a replay would still be accepted.
-  const nowMs = Date.now();
-  const expiresAt = new Date(Math.max(nowMs, iat * 1000) + SESSION_SIG_TOLERANCE_SECONDS * 1000);
+  // The row must outlive every instant the timestamp check above still accepts
+  // this iat. That check compares whole seconds, so it accepts until
+  // (iat + tolerance + 1) * 1000 ms; the margin covers clock offset between
+  // instances and the database clock that GC compares against.
+  const expiresAt = new Date(
+    (iat + SESSION_SIG_TOLERANCE_SECONDS + 1 + NONCE_RETENTION_MARGIN_SECONDS) * 1000
+  );
   if (!(await storeNonce(jti, expiresAt))) {
     return { ok: false, code: ERROR_CODES.SESSION_NONCE_USED };
   }

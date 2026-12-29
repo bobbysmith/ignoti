@@ -5,6 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AUTH_HEADERS,
   ERROR_CODES,
+  NONCE_RETENTION_MARGIN_SECONDS,
   SESSION_AUTH_SCHEME,
   SESSION_SIG_TOLERANCE_SECONDS,
 } from '../../constants';
@@ -627,11 +628,16 @@ describe('session auth', () => {
     });
 
     describe('nonce replay', () => {
-      it('stores the jti with an expiry one tolerance window ahead', async () => {
+      // The timestamp check accepts iat until (iat + tolerance + 1) * 1000 ms, so the
+      // row must outlive that instant or GC can drop it while a replay still passes.
+      it.each([
+        ['current', 0],
+        ['oldest accepted', -SESSION_SIG_TOLERANCE_SECONDS],
+        ['furthest-future accepted', SESSION_SIG_TOLERANCE_SECONDS],
+      ])('keeps the jti past the last accepted instant for a %s iat', async (_label, offset) => {
         vi.mocked(getSessionWithUser).mockResolvedValue(makeSession(keypair.publicKeyB64) as never);
-        const iat = Math.floor(Date.now() / 1000);
+        const iat = Math.floor(Date.now() / 1000) + offset;
         const jti = crypto.randomUUID();
-        const before = Date.now();
         await requireSession(
           mockSessionRequest(
             makeSessionHeaders(
@@ -647,12 +653,8 @@ describe('session auth', () => {
         );
         expect(storeNonce).toHaveBeenCalledWith(jti, expect.any(Date));
         const expiresAt = vi.mocked(storeNonce).mock.calls[0]?.[1] as Date;
-        expect(expiresAt.getTime()).toBeGreaterThanOrEqual(
-          before + SESSION_SIG_TOLERANCE_SECONDS * 1000
-        );
-        expect(expiresAt.getTime()).toBeLessThanOrEqual(
-          Date.now() + SESSION_SIG_TOLERANCE_SECONDS * 1000
-        );
+        const lastAcceptedMs = (iat + SESSION_SIG_TOLERANCE_SECONDS + 1) * 1000;
+        expect(expiresAt.getTime()).toBe(lastAcceptedMs + NONCE_RETENTION_MARGIN_SECONDS * 1000);
       });
 
       it('returns 401 SESSION_NONCE_USED when the nonce store reports a replay', async () => {

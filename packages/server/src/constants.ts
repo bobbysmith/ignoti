@@ -94,3 +94,6 @@ export const AUTH_HEADERS = {
 } as const;
 
 export const SESSION_SIG_TOLERANCE_SECONDS = 60;
+
+/** Extra nonce retention past the last accepted instant, for clock offset between instances and the database. */
+export const NONCE_RETENTION_MARGIN_SECONDS = 5;

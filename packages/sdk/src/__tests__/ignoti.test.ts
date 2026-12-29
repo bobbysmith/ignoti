@@ -999,6 +999,17 @@ describe('Ignoti', () => {
       expect(cb).toHaveBeenCalledWith(null);
     });
 
+    it('keeps the stored session when the device clock is skewed', async () => {
+      mockGetCurrentSession.mockRejectedValue(
+        new IgnotiError('clock skew', ErrorCodes.CLOCK_SKEW, undefined, 401)
+      );
+      const err = (await initializedSdk()
+        .restoreSession()
+        .catch(e => e)) as IgnotiError;
+      expect(err.code).toBe('CLOCK_SKEW');
+      expect(mockKeyStoreClear).not.toHaveBeenCalled();
+    });
+
     it('rethrows non-401 errors and keeps the stored session', async () => {
       mockGetCurrentSession.mockRejectedValue(new Error('network error'));
       await expect(initializedSdk().restoreSession()).rejects.toThrow('network error');
