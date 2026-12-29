@@ -442,6 +442,84 @@ describe('code api', () => {
       expect(onUnauthorized).not.toHaveBeenCalled();
     });
 
+    function fetchSequence(...responses: { status: number; body: unknown }[]) {
+      const fn = vi.fn();
+      for (const { status, body } of responses) {
+        fn.mockResolvedValueOnce({
+          ok: status >= 200 && status < 300,
+          status,
+          statusText: String(status),
+          headers: { get: () => 'application/json' },
+          json: () => Promise.resolve(body),
+        });
+      }
+      return fn;
+    }
+
+    // A 502 after the server stored the nonce, then the retry replays that nonce.
+    it.each([
+      ['GET', '/api/sessions/current'],
+      ['GET', '/api/devices'],
+      ['DELETE', '/api/sessions/00000000-0000-0000-0000-000000000000'],
+    ])('keeps the session when a retry of %s %s hits a used nonce', async (method, path) => {
+      vi.useFakeTimers();
+      const onUnauthorized = vi.fn().mockResolvedValue(undefined);
+      const client = new CoreApiClient({ baseUrl: BASE_URL, retryAttempts: 3, onUnauthorized });
+      const fetchMock = fetchSequence(
+        { status: 502, body: { error: 'bad_gateway' } },
+        { status: 401, body: { error: 'session_nonce_used' } }
+      );
+      vi.stubGlobal('fetch', fetchMock);
+
+      const settled = client.makeRequest(method, path, undefined, SESSION_HEADERS).catch(e => e);
+      await vi.runAllTimersAsync();
+      const err = (await settled) as IgnotiError;
+      vi.useRealTimers();
+
+      expect(err).toBeInstanceOf(IgnotiError);
+      expect(err.code).toBe(ErrorCodes.API_ERROR);
+      expect(err.httpStatus).toBeUndefined();
+      expect(err.message).toContain('already received this request');
+      expect(onUnauthorized).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not intercept a used nonce on the first attempt', async () => {
+      const onUnauthorized = vi.fn().mockResolvedValue(undefined);
+      const client = makeClientWithInterceptor(onUnauthorized);
+      vi.stubGlobal('fetch', mockFetch(401, { error: 'session_nonce_used' }));
+
+      const err = (await client
+        .makeRequest('GET', '/api/devices', undefined, SESSION_HEADERS)
+        .catch(e => e)) as IgnotiError;
+      expect(err.code).toBe(ErrorCodes.API_ERROR);
+      expect(err.httpStatus).toBeUndefined();
+      expect(onUnauthorized).not.toHaveBeenCalled();
+    });
+
+    it('still ends the session when a retry finds it revoked', async () => {
+      vi.useFakeTimers();
+      const onUnauthorized = vi.fn().mockResolvedValue(undefined);
+      const client = new CoreApiClient({ baseUrl: BASE_URL, retryAttempts: 3, onUnauthorized });
+      vi.stubGlobal(
+        'fetch',
+        fetchSequence(
+          { status: 502, body: { error: 'bad_gateway' } },
+          { status: 401, body: { error: 'session_revoked' } }
+        )
+      );
+
+      const settled = client
+        .makeRequest('GET', '/api/devices', undefined, SESSION_HEADERS)
+        .catch(e => e);
+      await vi.runAllTimersAsync();
+      const err = (await settled) as IgnotiError;
+      vi.useRealTimers();
+
+      expect(err.httpStatus).toBe(401);
+      expect(onUnauthorized).toHaveBeenCalledWith('sess-1');
+    });
+
     it('throws on 401 without retrying when onUnauthorized is not configured', async () => {
       const client = makeClient({ retryAttempts: 1 });
       const fetchMock = mockFetch(401, { error: 'unauthorized' });

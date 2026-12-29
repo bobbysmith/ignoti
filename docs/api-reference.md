@@ -20,7 +20,7 @@ const ignoti = new Ignoti({
 |---------------------|----------|----------|---------------------------------------------------------------------------------------------------|
 | `backendUrl`        | `string` | yes      | Base URL of your Ignoti server                                                                   |
 | `defaultDeviceName` | `string` | no       | Human-readable name for newly registered devices. If omitted, the SDK guesses from the user agent |
-| `apiClientOptions`  | `object` | no       | Low-level HTTP client options: `timeout` (ms), `retryAttempts`                                    |
+| `apiClientOptions`  | `object` | no       | Low-level HTTP client options: `timeout` (ms), `retryAttempts` (see [Retries](#retries))         |
 
 ---
 
@@ -193,7 +193,8 @@ Returns: `Promise<void>`
 Throws:
 - `NOT_INITIALIZED`
 - `NO_KEYS` - no stored session, or the server says it was expired or revoked
-- `API_ERROR` - network failure or non-401 server error
+- `CLOCK_SKEW` - device clock is too far off the server's; the stored session is kept
+- `API_ERROR` - network failure or server error; the stored session is kept
 
 ---
 
@@ -450,3 +451,7 @@ class IgnotiError extends Error {
 | `INVALID_CHALLENGE`  | The server rejected a challenge as invalid, expired, or already consumed                                                    |
 | `API_ERROR`          | Server returned an error not covered by a more specific code - check `httpStatus`                                           |
 | `CLOCK_SKEW`         | Device clock is more than 60s off the server's - signed requests are rejected until the user fixes their date/time settings |
+
+### Retries
+
+Network failures and 5xx responses are retried up to `retryAttempts` times (default 3) with backoff; other 4xx responses are not. A signed request carries a single-use nonce, so if an earlier attempt reached the server and only its response was lost (for example a gateway 502 or a dropped connection), the retry is rejected as a replay. The SDK then throws `API_ERROR` with no `httpStatus` and the message `The server already received this request but its response was lost: check the result before repeating it`. The session stays valid. The action may have taken effect, so check before repeating it: for example, call `getSessions()` after a failed `revokeSession()`.

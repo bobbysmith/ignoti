@@ -228,6 +228,8 @@ export const ERROR_MESSAGES = {
 
   // Misc
   API_REQUEST_FAILED: 'API request failed after multiple retries',
+  REQUEST_ALREADY_RECEIVED:
+    'The server already received this request but its response was lost: check the result before repeating it',
   CHALLENGE_EXPIRED: 'Challenge has expired',
   DEVICE_NOT_FOUND: 'Device not found',
   INVALID_CHALLENGE: 'Invalid challenge provided',

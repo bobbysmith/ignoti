@@ -166,7 +166,12 @@ export class Ignoti {
     try {
       response = await this.apiClient.sessions.getCurrentSession(sessionId, iat, signature, jti);
     } catch (error) {
-      if (error instanceof IgnotiError && error.httpStatus === 401) {
+      // A skewed clock also arrives as a 401, but the session itself is fine.
+      if (
+        error instanceof IgnotiError &&
+        error.httpStatus === 401 &&
+        error.code !== ErrorCodes.CLOCK_SKEW
+      ) {
         await this.endSession(sessionId);
         throw new IgnotiError(ERROR_MESSAGES.NO_ACTIVE_SESSION, ErrorCodes.NO_KEYS);
       }
