@@ -7,6 +7,8 @@
 Nymity gives builders complete auth without writing it and gives their users complete control without surrendering
 their identity to a third party. No email. No phone number. No OAuth middleman. No PII stored anywhere.
 
+Try it at [nymity-demo.vercel.app](https://nymity-demo.vercel.app).
+
 ---
 
 ## What it is
