@@ -15,7 +15,7 @@ Nymity is two things working together:
 
 - **A backend server** - pre-built and ready to deploy. You host it, you own it. Your users' data never leaves your
   infrastructure.
-- **A client SDK** (`nymity`) - drop it into your app, point it at your server, and you have full auth.
+- **A client SDK** (`@nymity/sdk`) - drop it into your app, point it at your server, and you have full auth.
 
 The result is the same experience your users expect from "Sign in with Google" - one tap to register, one tap to log
 back in, but built on passkeys and cryptographic keys instead of a social account. No passwords. No email

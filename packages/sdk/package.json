@@ -1,6 +1,6 @@
 {
   "name": "@nymity/sdk",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Anonymous, self-sovereign authentication SDK using passkeys and BIP39 mnemonics.",
   "type": "module",
   "main": "./src/index.ts",
