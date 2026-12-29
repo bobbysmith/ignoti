@@ -1,4 +1,5 @@
 {
+  "buildCommand": "pnpm --filter @nymity/shared build && pnpm run build",
   "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
   "headers": [
     {
