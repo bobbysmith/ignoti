@@ -197,7 +197,7 @@ importers:
       '@fastify/cors':
         specifier: ^11.4.3
         version: 11.4.3
-      '@ignoti/verify':
+      '@nymity/verify':
         specifier: workspace:*
         version: link:../../packages/verify
       fastify:
@@ -216,7 +216,7 @@ importers:
 
   examples/demo:
     dependencies:
-      '@ignoti/sdk':
+      '@nymity/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
       highlight.js:
@@ -275,7 +275,7 @@ importers:
         specifier: ^6.3.1
         version: 6.3.1
     devDependencies:
-      '@ignoti/shared':
+      '@nymity/shared':
         specifier: workspace:*
         version: link:../shared
       '@microsoft/api-extractor':
@@ -308,7 +308,7 @@ importers:
       '@fastify/rate-limit':
         specifier: ^11.3.1
         version: 11.3.1
-      '@ignoti/shared':
+      '@nymity/shared':
         specifier: workspace:*
         version: link:../shared
       '@simplewebauthn/server':
@@ -354,7 +354,7 @@ importers:
 
   packages/verify:
     devDependencies:
-      '@ignoti/shared':
+      '@nymity/shared':
         specifier: workspace:*
         version: link:../shared
       '@microsoft/api-extractor':

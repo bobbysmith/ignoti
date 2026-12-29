@@ -1,7 +1,7 @@
 {
-  "name": "@ignoti/verify",
+  "name": "@nymity/verify",
   "version": "0.0.1",
-  "description": "Server-side session verification for Ignoti. Validate signed session headers on your own backend.",
+  "description": "Server-side session verification for Nymity. Validate signed session headers on your own backend.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -30,11 +30,11 @@
     "session",
     "verification",
     "middleware",
-    "ignoti"
+    "nymity"
   ],
   "license": "MIT",
   "devDependencies": {
-    "@ignoti/shared": "workspace:*",
+    "@nymity/shared": "workspace:*",
     "@microsoft/api-extractor": "^7.61.2",
     "@vitest/coverage-v8": "^5.1.2",
     "typescript": "^6.0.3",

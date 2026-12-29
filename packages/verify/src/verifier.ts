@@ -1,27 +1,27 @@
 /**
  * Server-side session verification for integrator backends.
  *
- * The Ignoti SDK signs each request with an ephemeral session key
- * (`getSessionHeaders()`). This class forwards those headers to the Ignoti
+ * The Nymity SDK signs each request with an ephemeral session key
+ * (`getSessionHeaders()`). This class forwards those headers to the Nymity
  * server's introspection endpoint (POST /api/sessions/verify), which runs the
  * full check — signature, session state, timestamp window, and nonce replay —
  * and returns the authenticated identity.
  *
  * Sessions cannot be verified offline: revocation state and single-use nonces
- * live in the Ignoti server. Verify each request exactly once and never cache
+ * live in the Nymity server. Verify each request exactly once and never cache
  * a positive result across requests.
  */
 
-import { IGNOTI_HEADERS, INTROSPECTION_SECRET_RE, SERVER_ERROR_CODES } from '@ignoti/shared';
+import { INTROSPECTION_SECRET_RE, NYMITY_HEADERS, SERVER_ERROR_CODES } from '@nymity/shared';
 
-import { IgnotiVerifyError } from './errors.js';
+import { NymityVerifyError } from './errors.js';
 import type {
   AuthReply,
   AuthRequest,
   AuthResponse,
-  IgnotiVerifierOptions,
   IncomingHeaders,
   NextFunction,
+  NymityVerifierOptions,
   VerifyInput,
   VerifyResult,
 } from './types.js';
@@ -33,10 +33,10 @@ const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 // Incoming header names, lowercased once. Node lowercases incoming headers,
 // but plucking is case-insensitive anyway for non-Node runtimes.
 const HEADER_KEYS = {
-  authorization: IGNOTI_HEADERS.AUTHORIZATION.toLowerCase(),
-  nonce: IGNOTI_HEADERS.SESSION_NONCE.toLowerCase(),
-  timestamp: IGNOTI_HEADERS.SESSION_TIMESTAMP.toLowerCase(),
-  signature: IGNOTI_HEADERS.SESSION_SIGNATURE.toLowerCase(),
+  authorization: NYMITY_HEADERS.AUTHORIZATION.toLowerCase(),
+  nonce: NYMITY_HEADERS.SESSION_NONCE.toLowerCase(),
+  timestamp: NYMITY_HEADERS.SESSION_TIMESTAMP.toLowerCase(),
+  signature: NYMITY_HEADERS.SESSION_SIGNATURE.toLowerCase(),
 } as const;
 
 function pluckHeader(headers: IncomingHeaders, wantedLower: string): string | undefined {
@@ -48,7 +48,7 @@ function pluckHeader(headers: IncomingHeaders, wantedLower: string): string | un
   return undefined;
 }
 
-export class IgnotiVerifier {
+export class NymityVerifier {
   private readonly serverUrl: string;
   private readonly publicUrl: string;
   // Runtime-private: absent from console.log and JSON.stringify output.
@@ -56,31 +56,31 @@ export class IgnotiVerifier {
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
 
-  constructor(options: IgnotiVerifierOptions) {
+  constructor(options: NymityVerifierOptions) {
     let server: URL;
     try {
       server = new URL(options.serverUrl);
     } catch {
-      throw new IgnotiVerifyError(`Invalid serverUrl: ${options.serverUrl}`);
+      throw new NymityVerifyError(`Invalid serverUrl: ${options.serverUrl}`);
     }
     const httpAllowed =
       server.protocol === 'http:' &&
       (LOOPBACK_HOSTS.has(server.hostname) || options.allowInsecureHttp === true);
     if (server.protocol !== 'https:' && !httpAllowed) {
-      throw new IgnotiVerifyError(
+      throw new NymityVerifyError(
         'serverUrl must use https (http is allowed for loopback, or with allowInsecureHttp)'
       );
     }
     try {
       new URL(options.publicUrl);
     } catch {
-      throw new IgnotiVerifyError(`Invalid publicUrl: ${options.publicUrl}`);
+      throw new NymityVerifyError(`Invalid publicUrl: ${options.publicUrl}`);
     }
     if (typeof options.introspectionSecret !== 'string' || options.introspectionSecret === '') {
-      throw new IgnotiVerifyError('introspectionSecret is required');
+      throw new NymityVerifyError('introspectionSecret is required');
     }
     if (!INTROSPECTION_SECRET_RE.test(options.introspectionSecret)) {
-      throw new IgnotiVerifyError(
+      throw new NymityVerifyError(
         'introspectionSecret must be at least 32 characters of [A-Za-z0-9._~+/-]'
       );
     }
@@ -95,14 +95,14 @@ export class IgnotiVerifier {
    * Verifies the session headers of a request your backend received.
    *
    * Returns `{ valid: true, userId, ... }` or `{ valid: false, error }`.
-   * Throws `IgnotiVerifyError` when introspection itself fails (Ignoti server
+   * Throws `NymityVerifyError` when introspection itself fails (Nymity server
    * unreachable, timeout, or unexpected response), and `TypeError` when `url`
    * is not a path starting with `/`.
    */
   async verify(input: VerifyInput): Promise<VerifyResult> {
     if (!input.url.startsWith('/')) {
       throw new TypeError(
-        'IgnotiVerifier.verify: url must be the path and query string, starting with "/"'
+        'NymityVerifier.verify: url must be the path and query string, starting with "/"'
       );
     }
 
@@ -139,14 +139,14 @@ export class IgnotiVerifier {
         signal: controller.signal,
       });
     } catch (err) {
-      throw new IgnotiVerifyError('Ignoti session verification request failed', undefined, err);
+      throw new NymityVerifyError('Nymity session verification request failed', undefined, err);
     } finally {
       clearTimeout(timeoutId);
     }
 
     if (!response.ok) {
-      throw new IgnotiVerifyError(
-        `Ignoti session verification returned HTTP ${response.status}`,
+      throw new NymityVerifyError(
+        `Nymity session verification returned HTTP ${response.status}`,
         response.status
       );
     }
@@ -154,8 +154,8 @@ export class IgnotiVerifier {
     try {
       return (await response.json()) as VerifyResult;
     } catch (err) {
-      throw new IgnotiVerifyError(
-        'Ignoti session verification returned malformed JSON',
+      throw new NymityVerifyError(
+        'Nymity session verification returned malformed JSON',
         response.status,
         err
       );
@@ -183,11 +183,11 @@ export class IgnotiVerifier {
 
   /**
    * Express-style middleware. On success, attaches the session to
-   * `req.ignoti` and calls `next()`. On an invalid session, responds
+   * `req.nymity` and calls `next()`. On an invalid session, responds
    * 401 `{ error }`. On introspection failure, forwards the error to `next`.
    *
    *   app.use('/api', verifier.expressMiddleware());
-   *   app.get('/api/feed', (req, res) => res.json({ userId: req.ignoti.userId }));
+   *   app.get('/api/feed', (req, res) => res.json({ userId: req.nymity.userId }));
    */
   expressMiddleware(): (req: AuthRequest, res: AuthResponse, next: NextFunction) => void {
     return (req, res, next) => {
@@ -198,7 +198,7 @@ export class IgnotiVerifier {
             return;
           }
           const { valid: _valid, ...session } = result;
-          req.ignoti = session;
+          req.nymity = session;
           next();
         })
         .catch(next);
@@ -206,7 +206,7 @@ export class IgnotiVerifier {
   }
 
   /**
-   * Fastify preHandler. On success, attaches the session to `req.ignoti`;
+   * Fastify preHandler. On success, attaches the session to `req.nymity`;
    * on an invalid session, replies 401 `{ error }`. Introspection failures
    * propagate to Fastify's error handler.
    *
@@ -220,7 +220,7 @@ export class IgnotiVerifier {
         return reply;
       }
       const { valid: _valid, ...session } = result;
-      req.ignoti = session;
+      req.nymity = session;
     };
   }
 }

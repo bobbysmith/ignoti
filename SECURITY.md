@@ -7,7 +7,7 @@ vulnerability**. Do not open a public issue, pull request, or discussion for a s
 
 Please include:
 
-- the affected package (`@ignoti/sdk`, `@ignoti/verify`, or the server) and version or commit
+- the affected package (`@nymity/sdk`, `@nymity/verify`, or the server) and version or commit
 - what an attacker can do, and what they need first (an account, a session, network position)
 - steps or a test case that reproduce it against a local deployment
 
@@ -15,7 +15,7 @@ Test only against a deployment you run yourself. Do not test against other peopl
 
 ## Supported versions
 
-Ignoti is pre-1.0. Fixes land on `main` and in the next release; older releases are not patched.
+Nymity is pre-1.0. Fixes land on `main` and in the next release; older releases are not patched.
 
 ## Scope
 

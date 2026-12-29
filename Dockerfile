@@ -16,20 +16,20 @@ RUN pnpm install --frozen-lockfile
 COPY packages/shared ./packages/shared
 COPY packages/server ./packages/server
 
-RUN pnpm --filter @ignoti/shared build
-RUN pnpm --filter @ignoti/server build
+RUN pnpm --filter @nymity/shared build
+RUN pnpm --filter @nymity/server build
 
-RUN pnpm --filter @ignoti/server deploy --prod --legacy /app
+RUN pnpm --filter @nymity/server deploy --prod --legacy /app
 
 FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runner
 WORKDIR /app
 
-RUN addgroup -S ignoti && adduser -S ignoti -G ignoti
+RUN addgroup -S nymity && adduser -S nymity -G nymity
 
-COPY --from=builder --chown=ignoti:ignoti /app ./
-COPY --from=builder --chown=ignoti:ignoti /build/packages/server/src/db/migrations ./dist/db/migrations
+COPY --from=builder --chown=nymity:nymity /app ./
+COPY --from=builder --chown=nymity:nymity /build/packages/server/src/db/migrations ./dist/db/migrations
 
-USER ignoti
+USER nymity
 
 EXPOSE 8787
 ENV NODE_ENV=production

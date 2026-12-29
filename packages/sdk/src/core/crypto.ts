@@ -22,7 +22,7 @@ import { wordlist } from '@scure/bip39/wordlists/english.js';
 import { CRYPTO, ERROR_MESSAGES } from '@/constants';
 import type { RootKeySet } from '@/types';
 
-import { ErrorCodes, IgnotiError } from './errors';
+import { ErrorCodes, NymityError } from './errors';
 
 const textEncoder = new TextEncoder();
 
@@ -128,7 +128,7 @@ export async function deriveRootKeysFromMnemonic(
   version = 1
 ): Promise<RootKeySet> {
   if (!validateMnemonic(mnemonic)) {
-    throw new IgnotiError(ERROR_MESSAGES.INVALID_MNEMONIC, ErrorCodes.INVALID_INPUT);
+    throw new NymityError(ERROR_MESSAGES.INVALID_MNEMONIC, ErrorCodes.INVALID_INPUT);
   }
   try {
     const seed = await mnemonicToSeed(mnemonic);
@@ -150,10 +150,10 @@ export async function deriveRootKeysFromMnemonic(
       createdAt: Date.now(),
     };
   } catch (error) {
-    if (error instanceof IgnotiError) {
+    if (error instanceof NymityError) {
       throw error;
     }
-    throw new IgnotiError(
+    throw new NymityError(
       `${ERROR_MESSAGES.KEY_DERIVATION_FAILED}: ${(error as Error).message}`,
       ErrorCodes.INVALID_INPUT,
       error as Error

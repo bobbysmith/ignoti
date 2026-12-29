@@ -9,7 +9,7 @@
  * misread as any other JWT in the application.
  */
 
-import { ROOT_BINDING_TYP, ROOT_JWS_MAX_AGE_SECONDS, type RootPurpose } from '@ignoti/shared';
+import { ROOT_BINDING_TYP, ROOT_JWS_MAX_AGE_SECONDS, type RootPurpose } from '@nymity/shared';
 import { SignJWT } from 'jose';
 
 export interface DeviceBindingClaims {
@@ -24,7 +24,7 @@ export interface DeviceBindingClaims {
   attestationHash?: string;
 }
 
-/** `audience` is the Ignoti server's base URL, which the server checks against PUBLIC_URL. */
+/** `audience` is the Nymity server's base URL, which the server checks against PUBLIC_URL. */
 export async function signDeviceBindingJWS(
   claims: DeviceBindingClaims,
   rootPrivateKey: CryptoKey,

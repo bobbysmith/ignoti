@@ -3,13 +3,13 @@ services:
     image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ignoti
-      POSTGRES_USER: ignoti
-      POSTGRES_PASSWORD: ignoti
+      POSTGRES_DB: nymity
+      POSTGRES_USER: nymity
+      POSTGRES_PASSWORD: nymity
     volumes:
       - db_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ignoti -d ignoti"]
+      test: ["CMD-SHELL", "pg_isready -U nymity -d nymity"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -17,29 +17,29 @@ services:
   # Pulls the published image. From a clone of the repository, run
   # `docker compose up -d --build` to build it from source instead.
   migrate:
-    image: ${IGNOTI_IMAGE:-ignoti/server:latest}
+    image: ${NYMITY_IMAGE:-nymity/server:latest}
     build: .
     command: ["node", "dist/db/migrate.js"]
     environment:
-      DATABASE_URL: postgres://ignoti:ignoti@db:5432/ignoti
+      DATABASE_URL: postgres://nymity:nymity@db:5432/nymity
     depends_on:
       db:
         condition: service_healthy
     restart: on-failure
 
   server:
-    image: ${IGNOTI_IMAGE:-ignoti/server:latest}
+    image: ${NYMITY_IMAGE:-nymity/server:latest}
     build: .
     restart: unless-stopped
     ports:
       - "8787:8787"
     environment:
-      DATABASE_URL: postgres://ignoti:ignoti@db:5432/ignoti
+      DATABASE_URL: postgres://nymity:nymity@db:5432/nymity
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8787}
       INTROSPECTION_SECRET: ${INTROSPECTION_SECRET:?set INTROSPECTION_SECRET, e.g. openssl rand -base64 32}
       INTROSPECTION_SECRET_PREVIOUS: ${INTROSPECTION_SECRET_PREVIOUS:-}
       RP_ID: ${RP_ID:-localhost}
-      RP_NAME: ${RP_NAME:-Ignoti}
+      RP_NAME: ${RP_NAME:-Nymity}
       RP_ORIGIN: ${RP_ORIGIN:-http://localhost:5173}
       CHALLENGE_TTL_SECONDS: ${CHALLENGE_TTL_SECONDS:-300}
       SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-86400}

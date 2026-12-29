@@ -18,7 +18,7 @@ import { registerSessionRoutes } from '../../routes/sessions.js';
 vi.mock('../../config.js', () => ({
   config: {
     RP_ID: 'localhost',
-    RP_NAME: 'Ignoti',
+    RP_NAME: 'Nymity',
     RP_ORIGIN: ['http://localhost:5173'],
     CHALLENGE_TTL_SECONDS: 300,
     SESSION_TTL_SECONDS: 86400,
@@ -96,7 +96,7 @@ describe('sessions', () => {
       return {
         method: 'GET',
         url: 'https://api.example.com/api/feed',
-        authorization: `Ignoti-Session ${SESSION_ID}`,
+        authorization: `Nymity-Session ${SESSION_ID}`,
         nonce: crypto.randomUUID(),
         timestamp: String(Math.floor(Date.now() / 1000)),
         signature: 'c2lnbmF0dXJl',

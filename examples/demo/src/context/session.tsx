@@ -1,9 +1,9 @@
 import type React from 'react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { ignoti } from '../ignoti';
+import { nymity } from '../nymity';
 import type { SessionInfo } from '../types';
 
-const STORAGE_KEY = 'ignoti_userId';
+const STORAGE_KEY = 'nymity_userId';
 
 interface SessionContextValue {
   session: SessionInfo | null;
@@ -37,11 +37,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }
     restored.current = true;
 
-    ignoti.onSessionChange(setSession);
+    nymity.onSessionChange(setSession);
 
     async function restore() {
       try {
-        await ignoti.restoreSession();
+        await nymity.restoreSession();
       } catch {
         // no session to restore
       } finally {

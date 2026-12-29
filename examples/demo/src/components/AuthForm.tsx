@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { SessionInfo } from '@/types';
-import { ignoti } from '../ignoti';
+import { nymity } from '../nymity';
 import type { AuthView } from '../types';
 import { MnemonicView } from './MnemonicView';
 
@@ -29,7 +29,7 @@ export function AuthForm({
     setLoading(true);
     setError(null);
     try {
-      const s = await ignoti.login();
+      const s = await nymity.login();
       onSession(s);
     } catch (e) {
       setError(parseError(e));
@@ -42,7 +42,7 @@ export function AuthForm({
     setLoading(true);
     setError(null);
     try {
-      const result = await ignoti.createIdentity();
+      const result = await nymity.createIdentity();
       setNewMnemonic(result.mnemonic);
     } catch (e) {
       setError(parseError(e));
@@ -55,8 +55,8 @@ export function AuthForm({
     setLoading(true);
     setError(null);
     try {
-      await ignoti.recoverIdentity(mnemonicRef.current?.value ?? '');
-      const s = await ignoti.login();
+      await nymity.recoverIdentity(mnemonicRef.current?.value ?? '');
+      const s = await nymity.login();
       onSession(s);
     } catch (e) {
       setError(parseError(e));

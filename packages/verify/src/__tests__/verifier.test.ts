@@ -1,15 +1,15 @@
 import { inspect } from 'node:util';
-import { SERVER_ERROR_CODES } from '@ignoti/shared';
+import { SERVER_ERROR_CODES } from '@nymity/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type AuthRequest,
-  IgnotiVerifier,
-  IgnotiVerifyError,
   type IncomingHeaders,
+  NymityVerifier,
+  NymityVerifyError,
 } from '../index.js';
 
-const SERVER_URL = 'https://ignoti.internal:8787';
+const SERVER_URL = 'https://nymity.internal:8787';
 const PUBLIC_URL = 'https://api.example.com';
 const INTROSPECTION_SECRET = 'test-introspection-secret-0123456789abcdef';
 const SESSION_ID = '550e8400-e29b-41d4-a716-446655440001';
@@ -27,10 +27,10 @@ const VALID_RESPONSE = {
 
 function makeHeaders(overrides: IncomingHeaders = {}): IncomingHeaders {
   return {
-    authorization: `Ignoti-Session ${SESSION_ID}`,
-    'x-ignoti-nonce': crypto.randomUUID(),
-    'x-ignoti-timestamp': String(Math.floor(Date.now() / 1000)),
-    'x-ignoti-signature': 'c2lnbmF0dXJl',
+    authorization: `Nymity-Session ${SESSION_ID}`,
+    'x-nymity-nonce': crypto.randomUUID(),
+    'x-nymity-timestamp': String(Math.floor(Date.now() / 1000)),
+    'x-nymity-signature': 'c2lnbmF0dXJl',
     ...overrides,
   };
 }
@@ -44,8 +44,8 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 let fetchMock: ReturnType<typeof vi.fn>;
 
-function makeVerifier(options: Partial<ConstructorParameters<typeof IgnotiVerifier>[0]> = {}) {
-  return new IgnotiVerifier({
+function makeVerifier(options: Partial<ConstructorParameters<typeof NymityVerifier>[0]> = {}) {
+  return new NymityVerifier({
     serverUrl: SERVER_URL,
     publicUrl: PUBLIC_URL,
     introspectionSecret: INTROSPECTION_SECRET,
@@ -58,13 +58,13 @@ beforeEach(() => {
   fetchMock = vi.fn();
 });
 
-describe('IgnotiVerifier', () => {
+describe('NymityVerifier', () => {
   describe('constructor', () => {
-    it('throws IgnotiVerifyError on an invalid serverUrl', () => {
-      expect(() => makeVerifier({ serverUrl: 'not a url' })).toThrow(IgnotiVerifyError);
+    it('throws NymityVerifyError on an invalid serverUrl', () => {
+      expect(() => makeVerifier({ serverUrl: 'not a url' })).toThrow(NymityVerifyError);
     });
 
-    it.each(['http://ignoti.internal:8787', 'ftp://ignoti.internal'])(
+    it.each(['http://nymity.internal:8787', 'ftp://nymity.internal'])(
       'rejects the non-https serverUrl %s',
       serverUrl => {
         expect(() => makeVerifier({ serverUrl })).toThrow('serverUrl must use https');
@@ -80,24 +80,24 @@ describe('IgnotiVerifier', () => {
 
     it('accepts a non-loopback http serverUrl with allowInsecureHttp', () => {
       expect(() =>
-        makeVerifier({ serverUrl: 'http://ignoti.internal:8787', allowInsecureHttp: true })
+        makeVerifier({ serverUrl: 'http://nymity.internal:8787', allowInsecureHttp: true })
       ).not.toThrow();
     });
 
     it('rejects a non-http scheme even with allowInsecureHttp', () => {
       expect(() =>
-        makeVerifier({ serverUrl: 'ftp://ignoti.internal', allowInsecureHttp: true })
+        makeVerifier({ serverUrl: 'ftp://nymity.internal', allowInsecureHttp: true })
       ).toThrow('serverUrl must use https');
     });
 
-    it('throws IgnotiVerifyError on an invalid publicUrl', () => {
-      expect(() => makeVerifier({ publicUrl: 'not a url' })).toThrow(IgnotiVerifyError);
+    it('throws NymityVerifyError on an invalid publicUrl', () => {
+      expect(() => makeVerifier({ publicUrl: 'not a url' })).toThrow(NymityVerifyError);
     });
 
     it.each([
       ['missing', undefined],
       ['empty', ''],
-    ])('throws IgnotiVerifyError when introspectionSecret is %s', (_label, introspectionSecret) => {
+    ])('throws NymityVerifyError when introspectionSecret is %s', (_label, introspectionSecret) => {
       expect(() =>
         makeVerifier({ introspectionSecret: introspectionSecret as unknown as string })
       ).toThrow('introspectionSecret is required');
@@ -107,7 +107,7 @@ describe('IgnotiVerifier', () => {
       ['shorter than 32 characters', 'a'.repeat(31)],
       ['containing a space', `${'a'.repeat(32)} b`],
       ['containing a newline', `${'a'.repeat(32)}\nb`],
-    ])('throws IgnotiVerifyError when introspectionSecret is %s', (_label, introspectionSecret) => {
+    ])('throws NymityVerifyError when introspectionSecret is %s', (_label, introspectionSecret) => {
       expect(() => makeVerifier({ introspectionSecret })).toThrow(
         'introspectionSecret must be at least 32 characters'
       );
@@ -153,22 +153,22 @@ describe('IgnotiVerifier', () => {
       expect(init.body as string).not.toContain(INTROSPECTION_SECRET);
     });
 
-    it('throws IgnotiVerifyError when the server rejects the introspection secret', async () => {
+    it('throws NymityVerifyError when the server rejects the introspection secret', async () => {
       fetchMock.mockResolvedValue(
         jsonResponse({ error: 'invalid_introspection_credentials' }, 401)
       );
       await expect(
         makeVerifier().verify({ method: 'GET', url: '/api/feed', headers: makeHeaders() })
-      ).rejects.toMatchObject({ name: 'IgnotiVerifyError', httpStatus: 401 });
+      ).rejects.toMatchObject({ name: 'NymityVerifyError', httpStatus: 401 });
     });
 
-    it('throws IgnotiVerifyError on a redirect instead of following it', async () => {
+    it('throws NymityVerifyError on a redirect instead of following it', async () => {
       fetchMock.mockResolvedValue(
         new Response(null, { status: 302, headers: { Location: 'https://evil.example/' } })
       );
       await expect(
         makeVerifier().verify({ method: 'GET', url: '/api/feed', headers: makeHeaders() })
-      ).rejects.toMatchObject({ name: 'IgnotiVerifyError', httpStatus: 302 });
+      ).rejects.toMatchObject({ name: 'NymityVerifyError', httpStatus: 302 });
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
@@ -220,9 +220,9 @@ describe('IgnotiVerifier', () => {
         method: 'GET',
         url: `${PUBLIC_URL}/api/feed`,
         authorization: headers.authorization,
-        nonce: headers['x-ignoti-nonce'],
-        timestamp: headers['x-ignoti-timestamp'],
-        signature: headers['x-ignoti-signature'],
+        nonce: headers['x-nymity-nonce'],
+        timestamp: headers['x-nymity-timestamp'],
+        signature: headers['x-nymity-signature'],
       });
     });
 
@@ -238,7 +238,7 @@ describe('IgnotiVerifier', () => {
       expect(result).toEqual({ valid: false, error: SERVER_ERROR_CODES.SESSION_NOT_FOUND });
     });
 
-    it.each(['authorization', 'x-ignoti-nonce', 'x-ignoti-timestamp', 'x-ignoti-signature'])(
+    it.each(['authorization', 'x-nymity-nonce', 'x-nymity-timestamp', 'x-nymity-signature'])(
       'short-circuits with missing_session_headers when %s is absent, without a network call',
       async header => {
         const headers = makeHeaders();
@@ -253,7 +253,7 @@ describe('IgnotiVerifier', () => {
     );
 
     it('treats a multi-value (array) header as missing', async () => {
-      const headers = makeHeaders({ 'x-ignoti-nonce': ['a', 'b'] });
+      const headers = makeHeaders({ 'x-nymity-nonce': ['a', 'b'] });
       const result = await makeVerifier().verify({ method: 'GET', url: '/x', headers });
       expect(result).toEqual({ valid: false, error: SERVER_ERROR_CODES.MISSING_SESSION_HEADERS });
       expect(fetchMock).not.toHaveBeenCalled();
@@ -265,34 +265,34 @@ describe('IgnotiVerifier', () => {
         method: 'GET',
         url: '/api/feed',
         headers: {
-          Authorization: `Ignoti-Session ${SESSION_ID}`,
-          'X-Ignoti-Nonce': crypto.randomUUID(),
-          'X-Ignoti-Timestamp': '1719000000',
-          'X-Ignoti-Signature': 'c2ln',
+          Authorization: `Nymity-Session ${SESSION_ID}`,
+          'X-Nymity-Nonce': crypto.randomUUID(),
+          'X-Nymity-Timestamp': '1719000000',
+          'X-Nymity-Signature': 'c2ln',
         },
       });
       expect(result.valid).toBe(true);
     });
 
-    it('throws IgnotiVerifyError with httpStatus on a non-200 response', async () => {
+    it('throws NymityVerifyError with httpStatus on a non-200 response', async () => {
       fetchMock.mockResolvedValue(jsonResponse({ error: 'invalid_input' }, 400));
       await expect(
         makeVerifier().verify({ method: 'GET', url: '/x', headers: makeHeaders() })
-      ).rejects.toMatchObject({ name: 'IgnotiVerifyError', httpStatus: 400 });
+      ).rejects.toMatchObject({ name: 'NymityVerifyError', httpStatus: 400 });
     });
 
-    it('wraps network failures in IgnotiVerifyError', async () => {
+    it('wraps network failures in NymityVerifyError', async () => {
       fetchMock.mockRejectedValue(new TypeError('fetch failed'));
       await expect(
         makeVerifier().verify({ method: 'GET', url: '/x', headers: makeHeaders() })
-      ).rejects.toBeInstanceOf(IgnotiVerifyError);
+      ).rejects.toBeInstanceOf(NymityVerifyError);
     });
 
-    it('throws IgnotiVerifyError when the response body is not JSON', async () => {
+    it('throws NymityVerifyError when the response body is not JSON', async () => {
       fetchMock.mockResolvedValue(new Response('not json', { status: 200 }));
       await expect(
         makeVerifier().verify({ method: 'GET', url: '/x', headers: makeHeaders() })
-      ).rejects.toMatchObject({ name: 'IgnotiVerifyError' });
+      ).rejects.toMatchObject({ name: 'NymityVerifyError' });
     });
   });
 
@@ -313,7 +313,7 @@ describe('IgnotiVerifier', () => {
       return { status, json };
     }
 
-    it('attaches req.ignoti and calls next() on a valid session', async () => {
+    it('attaches req.nymity and calls next() on a valid session', async () => {
       fetchMock.mockResolvedValue(jsonResponse(VALID_RESPONSE));
       const middleware = makeVerifier().expressMiddleware();
       const req = makeReq();
@@ -323,7 +323,7 @@ describe('IgnotiVerifier', () => {
       middleware(req, res, next);
       await vi.waitFor(() => expect(next).toHaveBeenCalledWith());
 
-      expect(req.ignoti).toEqual({
+      expect(req.nymity).toEqual({
         sessionId: SESSION_ID,
         userId: USER_ID,
         deviceId: DEVICE_ID,
@@ -396,7 +396,7 @@ describe('IgnotiVerifier', () => {
       const next = vi.fn();
 
       middleware(makeReq(), res, next);
-      await vi.waitFor(() => expect(next).toHaveBeenCalledWith(expect.any(IgnotiVerifyError)));
+      await vi.waitFor(() => expect(next).toHaveBeenCalledWith(expect.any(NymityVerifyError)));
 
       expect(res.status).not.toHaveBeenCalled();
     });
@@ -409,7 +409,7 @@ describe('IgnotiVerifier', () => {
       return { code, send };
     }
 
-    it('attaches req.ignoti on a valid session', async () => {
+    it('attaches req.nymity on a valid session', async () => {
       fetchMock.mockResolvedValue(jsonResponse(VALID_RESPONSE));
       const preHandler = makeVerifier().fastifyPreHandler();
       const req = { method: 'GET', url: '/api/feed', headers: makeHeaders() };
@@ -418,7 +418,7 @@ describe('IgnotiVerifier', () => {
       await preHandler(req, reply);
 
       expect(req).toMatchObject({
-        ignoti: {
+        nymity: {
           sessionId: SESSION_ID,
           userId: USER_ID,
           deviceId: DEVICE_ID,
@@ -460,7 +460,7 @@ describe('IgnotiVerifier', () => {
         error: SERVER_ERROR_CODES.INVALID_SESSION_SIGNATURE,
       });
       expect(fetchMock).not.toHaveBeenCalled();
-      expect(req).not.toHaveProperty('ignoti');
+      expect(req).not.toHaveProperty('nymity');
     });
 
     it('propagates introspection failures', async () => {
@@ -469,7 +469,7 @@ describe('IgnotiVerifier', () => {
 
       await expect(
         preHandler({ method: 'GET', url: '/api/feed', headers: makeHeaders() }, makeReply())
-      ).rejects.toBeInstanceOf(IgnotiVerifyError);
+      ).rejects.toBeInstanceOf(NymityVerifyError);
     });
   });
 });

@@ -1,4 +1,4 @@
-import type { ServerErrorResponse } from '@ignoti/shared';
+import type { ServerErrorResponse } from '@nymity/shared';
 import type { FastifyError, FastifyInstance, FastifyReply } from 'fastify';
 import { ERROR_CODES, ERROR_MESSAGES, type ServerErrorCode } from '../constants.js';
 import { errDetail } from '../lib/logging.js';

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ErrorCodes, IgnotiError } from '@/core/errors.ts';
-import { Ignoti } from '@/ignoti.ts';
+import { ErrorCodes, NymityError } from '@/core/errors.ts';
+import { Nymity } from '@/nymity.ts';
 
 const SESSION_1 = '00000000-0000-4000-8000-00000000000a';
 const OTHER_SESSION = '00000000-0000-4000-8000-00000000000b';
@@ -167,11 +167,11 @@ function currentSessionResponse(sessionId = SESSION_1) {
 }
 
 function unauthorized() {
-  return new IgnotiError('session_revoked', ErrorCodes.API_ERROR, undefined, 401);
+  return new NymityError('session_revoked', ErrorCodes.API_ERROR, undefined, 401);
 }
 
 function sdk() {
-  return new Ignoti({ backendUrl: 'http://localhost' });
+  return new Nymity({ backendUrl: 'http://localhost' });
 }
 
 function initializedSdk() {
@@ -211,7 +211,7 @@ async function withSession(opts?: Parameters<typeof stubLoginMocks>[0]) {
   return { g, ...info };
 }
 
-describe('Ignoti', () => {
+describe('Nymity', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     onUnauthorizedRef.current = undefined;
@@ -239,7 +239,7 @@ describe('Ignoti', () => {
   describe('ensureInitialized', () => {
     it('throws NOT_INITIALIZED before init()', async () => {
       const g = sdk();
-      await expect(g.createIdentity()).rejects.toThrow(IgnotiError);
+      await expect(g.createIdentity()).rejects.toThrow(NymityError);
       await expect(g.createIdentity()).rejects.toThrow('init()');
     });
 
@@ -254,7 +254,7 @@ describe('Ignoti', () => {
     it('throws when WebAuthn is not supported', async () => {
       mockIsWebAuthnSupported.mockReturnValue(false);
       const g = initializedSdk();
-      await expect(g.createIdentity()).rejects.toThrow(IgnotiError);
+      await expect(g.createIdentity()).rejects.toThrow(NymityError);
     });
 
     it('registers user, creates passkey, registers device and returns mnemonic', async () => {
@@ -318,7 +318,7 @@ describe('Ignoti', () => {
 
   describe('session keypair persistence', () => {
     it('scopes the stored keypair to the backend URL', () => {
-      new Ignoti({ backendUrl: 'https://auth.example.com/' });
+      new Nymity({ backendUrl: 'https://auth.example.com/' });
       expect(mockCreateKeyStore).toHaveBeenCalledWith('https://auth.example.com');
     });
 
@@ -473,19 +473,19 @@ describe('Ignoti', () => {
 
     it('throws INVALID_INPUT for a relative URL when there is no page URL', async () => {
       const { g } = await withSession();
-      const err = (await g.getSessionHeaders('GET', '/api/data').catch(e => e)) as IgnotiError;
-      expect(err).toBeInstanceOf(IgnotiError);
+      const err = (await g.getSessionHeaders('GET', '/api/data').catch(e => e)) as NymityError;
+      expect(err).toBeInstanceOf(NymityError);
       expect(err.code).toBe(ErrorCodes.INVALID_INPUT);
     });
 
     it('throws NO_KEYS when no session', async () => {
       const g = initializedSdk();
-      await expect(g.getSessionHeaders('GET', DATA_URL)).rejects.toThrow(IgnotiError);
+      await expect(g.getSessionHeaders('GET', DATA_URL)).rejects.toThrow(NymityError);
     });
 
     it('throws NO_KEYS for an expired session without calling the server', async () => {
       const { g } = await withSession({ expiresAt: Date.now() - 1000 });
-      const err = (await g.getSessionHeaders('GET', DATA_URL).catch(e => e)) as IgnotiError;
+      const err = (await g.getSessionHeaders('GET', DATA_URL).catch(e => e)) as NymityError;
       expect(err.code).toBe(ErrorCodes.NO_KEYS);
       expect(mockGetCurrentSession).not.toHaveBeenCalled();
       expect(g.getSession()).toBeNull();
@@ -494,12 +494,12 @@ describe('Ignoti', () => {
     it('returns Authorization, Nonce, Timestamp, and Signature headers', async () => {
       const { g, sessionId } = await withSession();
       const headers = await g.getSessionHeaders('GET', DATA_URL);
-      expect(headers.Authorization).toBe(`Ignoti-Session ${sessionId}`);
-      expect(headers['X-Ignoti-Nonce']).toMatch(
+      expect(headers.Authorization).toBe(`Nymity-Session ${sessionId}`);
+      expect(headers['X-Nymity-Nonce']).toMatch(
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
       );
-      expect(headers['X-Ignoti-Timestamp']).toMatch(/^\d+$/);
-      expect(headers['X-Ignoti-Signature']).toBe('sig-abc');
+      expect(headers['X-Nymity-Timestamp']).toMatch(/^\d+$/);
+      expect(headers['X-Nymity-Signature']).toBe('sig-abc');
     });
   });
 
@@ -522,7 +522,7 @@ describe('Ignoti', () => {
   describe('getDevices', () => {
     it('throws NO_KEYS when no session', async () => {
       const g = initializedSdk();
-      await expect(g.getDevices()).rejects.toThrow(IgnotiError);
+      await expect(g.getDevices()).rejects.toThrow(NymityError);
     });
 
     it('returns device list on success', async () => {
@@ -615,7 +615,7 @@ describe('Ignoti', () => {
   describe('getSessions', () => {
     it('throws NO_KEYS when no session', async () => {
       const g = initializedSdk();
-      await expect(g.getSessions()).rejects.toThrow(IgnotiError);
+      await expect(g.getSessions()).rejects.toThrow(NymityError);
     });
 
     it('returns session list on success', async () => {
@@ -654,7 +654,7 @@ describe('Ignoti', () => {
   describe('revokeSession', () => {
     it('throws NO_KEYS when no session', async () => {
       const g = initializedSdk();
-      await expect(g.revokeSession(OTHER_SESSION)).rejects.toThrow(IgnotiError);
+      await expect(g.revokeSession(OTHER_SESSION)).rejects.toThrow(NymityError);
     });
 
     it.each(['x/..', `${OTHER_SESSION} `])(
@@ -695,7 +695,7 @@ describe('Ignoti', () => {
   describe('revokeAllSessions', () => {
     it('throws NO_KEYS when no active session', async () => {
       const g = initializedSdk();
-      await expect(g.revokeAllSessions()).rejects.toThrow(IgnotiError);
+      await expect(g.revokeAllSessions()).rejects.toThrow(NymityError);
     });
 
     it('calls the API with signed session headers', async () => {
@@ -725,7 +725,7 @@ describe('Ignoti', () => {
     it('throws when WebAuthn is not supported', async () => {
       mockIsWebAuthnSupported.mockReturnValue(false);
       const g = initializedSdk();
-      await expect(g.recoverIdentity('mnemonic')).rejects.toThrow(IgnotiError);
+      await expect(g.recoverIdentity('mnemonic')).rejects.toThrow(NymityError);
     });
 
     it('recovers account and returns userId + new deviceId', async () => {
@@ -751,13 +751,13 @@ describe('Ignoti', () => {
       mockIsWebAuthnSupported.mockReturnValue(true);
       mockDeriveRootKeys.mockResolvedValue(makeRootKeySet());
       mockRecoverAccount.mockRejectedValue(
-        new IgnotiError('user_not_found', ErrorCodes.API_ERROR, undefined, 404)
+        new NymityError('user_not_found', ErrorCodes.API_ERROR, undefined, 404)
       );
 
       const g = initializedSdk();
-      const err = (await g.recoverIdentity('word '.repeat(12).trim()).catch(e => e)) as IgnotiError;
+      const err = (await g.recoverIdentity('word '.repeat(12).trim()).catch(e => e)) as NymityError;
 
-      expect(err).toBeInstanceOf(IgnotiError);
+      expect(err).toBeInstanceOf(NymityError);
       expect(err.code).toBe(ErrorCodes.INVALID_INPUT);
       expect(mockCreatePasskey).not.toHaveBeenCalled();
     });
@@ -765,7 +765,7 @@ describe('Ignoti', () => {
     it('rethrows a non-404 recover error unchanged and never prompts for a passkey', async () => {
       mockIsWebAuthnSupported.mockReturnValue(true);
       mockDeriveRootKeys.mockResolvedValue(makeRootKeySet());
-      const serverError = new IgnotiError('boom', ErrorCodes.API_ERROR, undefined, 500);
+      const serverError = new NymityError('boom', ErrorCodes.API_ERROR, undefined, 500);
       mockRecoverAccount.mockRejectedValue(serverError);
 
       const g = initializedSdk();
@@ -857,7 +857,7 @@ describe('Ignoti', () => {
     function capturedOnUnauthorized() {
       const cb = onUnauthorizedRef.current;
       if (!cb) {
-        throw new Error('onUnauthorized not captured, was Ignoti constructed?');
+        throw new Error('onUnauthorized not captured, was Nymity constructed?');
       }
       return cb;
     }
@@ -900,7 +900,7 @@ describe('Ignoti', () => {
   describe('restoreSession', () => {
     it('throws NOT_INITIALIZED before init()', async () => {
       const g = sdk();
-      await expect(g.restoreSession()).rejects.toThrow(IgnotiError);
+      await expect(g.restoreSession()).rejects.toThrow(NymityError);
     });
 
     it('signs a GET of the current session with the stored id and key', async () => {
@@ -947,7 +947,7 @@ describe('Ignoti', () => {
       mockKeyStoreLoad.mockResolvedValue(null);
       const err = (await initializedSdk()
         .restoreSession()
-        .catch(e => e)) as IgnotiError;
+        .catch(e => e)) as NymityError;
       expect(err.code).toBe('NO_KEYS');
       expect(mockGetCurrentSession).not.toHaveBeenCalled();
       expect(mockGenerateSessionKeypair).not.toHaveBeenCalled();
@@ -979,7 +979,7 @@ describe('Ignoti', () => {
     it('converts a 401 to NO_KEYS and clears that stored session', async () => {
       mockGetCurrentSession.mockRejectedValue(unauthorized());
       const g = initializedSdk();
-      const err = (await g.restoreSession().catch(e => e)) as IgnotiError;
+      const err = (await g.restoreSession().catch(e => e)) as NymityError;
       expect(err.code).toBe('NO_KEYS');
       expect(err.message).toContain('No active session');
       expect(mockKeyStoreClear).toHaveBeenCalledWith(SESSION_1);
@@ -1001,11 +1001,11 @@ describe('Ignoti', () => {
 
     it('keeps the stored session when the device clock is skewed', async () => {
       mockGetCurrentSession.mockRejectedValue(
-        new IgnotiError('clock skew', ErrorCodes.CLOCK_SKEW, undefined, 401)
+        new NymityError('clock skew', ErrorCodes.CLOCK_SKEW, undefined, 401)
       );
       const err = (await initializedSdk()
         .restoreSession()
-        .catch(e => e)) as IgnotiError;
+        .catch(e => e)) as NymityError;
       expect(err.code).toBe('CLOCK_SKEW');
       expect(mockKeyStoreClear).not.toHaveBeenCalled();
     });
@@ -1055,7 +1055,7 @@ describe('Ignoti', () => {
   describe('init', () => {
     it('enables guarded methods synchronously without awaiting', async () => {
       const g = sdk();
-      await expect(g.logout()).rejects.toThrow(IgnotiError);
+      await expect(g.logout()).rejects.toThrow(NymityError);
       g.init();
       await expect(g.logout()).resolves.toBeUndefined();
     });
@@ -1073,7 +1073,7 @@ describe('Ignoti', () => {
     it('uses "Unknown Device" when navigator is undefined', async () => {
       stubCreateIdentityMocks();
       vi.stubGlobal('navigator', undefined);
-      const g = new Ignoti({ backendUrl: 'http://localhost' });
+      const g = new Nymity({ backendUrl: 'http://localhost' });
       g.init();
       await g.createIdentity();
       vi.unstubAllGlobals();
@@ -1086,7 +1086,7 @@ describe('Ignoti', () => {
     it('uses matched UA hint when userAgent is recognised', async () => {
       stubCreateIdentityMocks();
       vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)' });
-      const g = new Ignoti({ backendUrl: 'http://localhost' });
+      const g = new Nymity({ backendUrl: 'http://localhost' });
       g.init();
       await g.createIdentity();
       vi.unstubAllGlobals();

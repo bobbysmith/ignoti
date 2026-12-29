@@ -1,5 +1,5 @@
 {
-  "name": "@ignoti/demo",
+  "name": "@nymity/demo",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ignoti/sdk": "workspace:*",
+    "@nymity/sdk": "workspace:*",
     "highlight.js": "^11.13.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

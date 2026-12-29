@@ -1,21 +1,21 @@
-# Ignoti
+# Nymity
 
-[![CI](https://github.com/bobbysmith/ignoti/actions/workflows/ci.yml/badge.svg)](https://github.com/bobbysmith/ignoti/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE) [![npm](https://img.shields.io/npm/v/@ignoti/sdk)](https://www.npmjs.com/package/@ignoti/sdk)
+[![CI](https://github.com/nymity/nymity/actions/workflows/ci.yml/badge.svg)](https://github.com/nymity/nymity/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE) [![npm](https://img.shields.io/npm/v/@nymity/sdk)](https://www.npmjs.com/package/@nymity/sdk)
 
 **A free, open-source, self-hosted authentication platform. A privacy-first alternative to auth that treats your users as the product.**
 
-Ignoti gives builders complete auth without writing it and gives their users complete control without surrendering
+Nymity gives builders complete auth without writing it and gives their users complete control without surrendering
 their identity to a third party. No email. No phone number. No OAuth middleman. No PII stored anywhere.
 
 ---
 
 ## What it is
 
-Ignoti is two things working together:
+Nymity is two things working together:
 
 - **A backend server** - pre-built and ready to deploy. You host it, you own it. Your users' data never leaves your
   infrastructure.
-- **A client SDK** (`ignoti`) - drop it into your app, point it at your server, and you have full auth.
+- **A client SDK** (`nymity`) - drop it into your app, point it at your server, and you have full auth.
 
 The result is the same experience your users expect from "Sign in with Google" - one tap to register, one tap to log
 back in, but built on passkeys and cryptographic keys instead of a social account. No passwords. No email
@@ -25,7 +25,7 @@ verification. Nothing to phish.
 
 ## How it works
 
-Ignoti uses a three-layer identity system:
+Nymity uses a three-layer identity system:
 
 **Root identity (your mnemonic)**
 A 12-word phrase derived into an Ed25519 keypair. Never stored anywhere - not on the server, not in the SDK. Used
@@ -49,7 +49,7 @@ The server stores only opaque public keys and UUIDs. No email, no phone, no OAut
 ## Who it's for
 
 Builders whose users care about privacy. If you're building for people who use Signal instead of WhatsApp, Proton
-instead of Gmail, or who just don't want to hand their identity to Google to use your app, Ignoti is the auth you want.
+instead of Gmail, or who just don't want to hand their identity to Google to use your app, Nymity is the auth you want.
 
 ---
 
@@ -59,13 +59,13 @@ For a full walkthrough see [docs/getting-started.md](./docs/getting-started.md).
 
 **1. Deploy the server**
 
-Ignoti ships as a Docker image, `ignoti/server` on Docker Hub. The included `docker-compose.yml` pulls it, starts
-it with a Postgres database, and runs migrations automatically on first boot. Set `IGNOTI_IMAGE` in `.env` to pin
-a version, for example `IGNOTI_IMAGE=ignoti/server:v1.0.0`.
+Nymity ships as a Docker image, `nymity/server` on Docker Hub. The included `docker-compose.yml` pulls it, starts
+it with a Postgres database, and runs migrations automatically on first boot. Set `NYMITY_IMAGE` in `.env` to pin
+a version, for example `NYMITY_IMAGE=nymity/server:v1.0.0`.
 
 ```bash
-curl -O https://raw.githubusercontent.com/bobbysmith/ignoti/main/docker-compose.yml
-curl -O https://raw.githubusercontent.com/bobbysmith/ignoti/main/.env.example
+curl -O https://raw.githubusercontent.com/nymity/nymity/main/docker-compose.yml
+curl -O https://raw.githubusercontent.com/nymity/nymity/main/.env.example
 
 # Set RP_ID, RP_ORIGIN, PUBLIC_URL, and INTROSPECTION_SECRET - see Environment variables below
 cp .env.example .env
@@ -79,26 +79,26 @@ the image from source instead.
 **2. Install the client SDK**
 
 ```bash
-npm install @ignoti/sdk
+npm install @nymity/sdk
 ```
 
 **3. Initialize in your app**
 
 ```ts
-import { Ignoti } from '@ignoti/sdk';
+import { Nymity } from '@nymity/sdk';
 
-const ignoti = new Ignoti({
-  backendUrl: 'https://your-ignoti-server.example.com',
+const nymity = new Nymity({
+  backendUrl: 'https://your-nymity-server.example.com',
 });
 
 // Register a new user
-const { userId, deviceId, mnemonic } = await ignoti.createIdentity();
+const { userId, deviceId, mnemonic } = await nymity.createIdentity();
 
 // Log in
-const { sessionId, expiresAt } = await ignoti.login();
+const { sessionId, expiresAt } = await nymity.login();
 
 // Sign authenticated requests
-const headers = await ignoti.getSessionHeaders('GET', 'https://api.example.com/api/feed');
+const headers = await nymity.getSessionHeaders('GET', 'https://api.example.com/api/feed');
 ```
 
 ---
@@ -106,9 +106,9 @@ const headers = await ignoti.getSessionHeaders('GET', 'https://api.example.com/a
 ## Architecture
 
 ```
-Your app (browser)      Ignoti server (you host this)      Your Postgres DB
+Your app (browser)      Nymity server (you host this)      Your Postgres DB
 ──────────────────      ──────────────────────────────      ────────────────
-ignoti SDK        -->     Fastify and auth routes     -->     users
+nymity SDK        -->     Fastify and auth routes     -->     users
                           WebAuthn verification               devices
                           Ed25519 session signing             sessions
                           Rate limiting and CORS              challenges
@@ -121,10 +121,10 @@ management. Your database stores only public keys and opaque identifiers.
 
 ## Self-hosting
 
-Ignoti is designed to be self-hosted. User identity data lives in your Postgres database, under your control, in
-your infrastructure. Ignoti never has access to it.
+Nymity is designed to be self-hosted. User identity data lives in your Postgres database, under your control, in
+your infrastructure. Nymity never has access to it.
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/bobbysmith/ignoti) [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template?template=https://github.com/bobbysmith/ignoti)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/nymity/nymity) [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template?template=https://github.com/nymity/nymity)
 
 `fly.toml` and `render.yaml` set `TRUST_PROXY=1` for you. `railway.toml` only holds build and deploy settings, so
 on Railway add `TRUST_PROXY=1` to the service variables yourself (Railway's edge adds one `X-Forwarded-For` hop).
@@ -141,7 +141,7 @@ add a shared limit at your load balancer or proxy (see [docs/security.md](./docs
 | `PUBLIC_URL`            | Yes      | `http://localhost:8787` | Public base URL of this server, the same value the SDK uses as `backendUrl`. Session request signatures cover the full URL, so a mismatch rejects every signed request with `invalid_session_signature`.                                                                      |
 | `INTROSPECTION_SECRET`  | Yes      | -                       | Secret your backend sends as a bearer token to `POST /api/sessions/verify` (the verifier's `introspectionSecret`). At least 32 characters; generate with `openssl rand -base64 32`. The server does not start without it.                                                     |
 | `INTROSPECTION_SECRET_PREVIOUS`| No       | -                       | Previous secret, still accepted while you rotate `INTROSPECTION_SECRET`.                                                                                                                                                                                                      |
-| `RP_NAME`               | No       | `Ignoti`                | Display name shown to users in passkey dialogs.                                                                                                                                                                                                                               |
+| `RP_NAME`               | No       | `Nymity`                | Display name shown to users in passkey dialogs.                                                                                                                                                                                                                               |
 | `RP_ORIGIN`             | Yes      | `http://localhost:5173` | Allowed origin(s). Must match your frontend exactly (scheme and host and port). Comma-separated for multiple origins.                                                                                                                                                         |
 | `CHALLENGE_TTL_SECONDS` | No       | `300` (5 min)           | How long a WebAuthn challenge stays valid. Min: 30, max: 3600.                                                                                                                                                                                                                |
 | `SESSION_TTL_SECONDS`   | No       | `86400` (24 hr)         | How long a session token stays valid. Min: 60, max: 2592000 (30 days).                                                                                                                                                                                                        |
@@ -172,18 +172,18 @@ Every authenticated request includes a signed timestamp. The server accepts sign
 
 **Database:**
 
-Ignoti requires Postgres 14 or later. When using Docker Compose, a Postgres container is included and migrations
+Nymity requires Postgres 14 or later. When using Docker Compose, a Postgres container is included and migrations
 run automatically on startup. To run migrations manually against an external database:
 
 ```bash
-docker run --rm -e DATABASE_URL=postgres://... ignoti/server:latest node dist/db/migrate.js
+docker run --rm -e DATABASE_URL=postgres://... nymity/server:latest node dist/db/migrate.js
 ```
 
-The server image is published to Docker Hub as `ignoti/server`. You can also build it yourself from the repo root with `docker build -t ignoti/server .`
+The server image is published to Docker Hub as `nymity/server`. You can also build it yourself from the repo root with `docker build -t nymity/server .`
 
 **Database maintenance:**
 
-The server prunes expired challenges, nonces, and old sessions itself, running the `ignoti_gc()` function
+The server prunes expired challenges, nonces, and old sessions itself, running the `nymity_gc()` function
 in-process every `GC_INTERVAL_SECONDS` (default 3600). Only one instance sweeps at a time, coordinated by a Postgres
 advisory lock, so this is safe to run with multiple replicas. No setup is required.
 
@@ -191,17 +191,17 @@ If you would rather drive cleanup from an external scheduler, set `GC_INTERVAL_S
 timer and call the function on a schedule your database supports:
 
 ```sql
-select cron.schedule('ignoti-gc', '0 3 * * *', 'select ignoti_gc()');
+select cron.schedule('nymity-gc', '0 3 * * *', 'select nymity_gc()');
 ```
 
 **Backups:**
 
-Ignoti stores no PII, but losing the database means every registered user loses access to their account. The mnemonic alone is not enough to recover without a server record of the root public key. Back up regularly.
+Nymity stores no PII, but losing the database means every registered user loses access to their account. The mnemonic alone is not enough to recover without a server record of the root public key. Back up regularly.
 
 A nightly `pg_dump` is the minimum:
 
 ```bash
-pg_dump "$DATABASE_URL" --no-owner --no-privileges -Fc -f ignoti-$(date +%F).dump
+pg_dump "$DATABASE_URL" --no-owner --no-privileges -Fc -f nymity-$(date +%F).dump
 ```
 
 For production, use your platform's native point-in-time recovery (Supabase, RDS, and most managed Postgres
@@ -211,7 +211,7 @@ providers include this) and verify a restore at least once before going live. Ba
 
 ## Security
 
-Ignoti's cryptographic design is documented in [docs/threat-model.md](./docs/threat-model.md). Key properties:
+Nymity's cryptographic design is documented in [docs/threat-model.md](./docs/threat-model.md). Key properties:
 
 - **No passwords** - nothing to steal from the server
 - **No PII stored** - a breached database reveals no real world identities

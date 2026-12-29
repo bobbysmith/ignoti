@@ -1,15 +1,15 @@
-import type { ServerErrorCode } from '@ignoti/shared';
+import type { ServerErrorCode } from '@nymity/shared';
 
 // Incoming headers as any Node/edge framework exposes them.
 export type IncomingHeaders = Record<string, string | string[] | undefined>;
 
-export interface IgnotiVerifierOptions {
-  // Base URL of your self-hosted Ignoti server, e.g. `https://ignoti.internal:8787`.
+export interface NymityVerifierOptions {
+  // Base URL of your self-hosted Nymity server, e.g. `https://nymity.internal:8787`.
   // Must be https, except for localhost, 127.0.0.1 and [::1].
   serverUrl: string;
   // Public base URL of your backend as clients address it, e.g. `https://api.example.com`.
   publicUrl: string;
-  // The Ignoti server's INTROSPECTION_SECRET. Keep it server-side only.
+  // The Nymity server's INTROSPECTION_SECRET. Keep it server-side only.
   introspectionSecret: string;
   // Allow an http serverUrl on a non-loopback host. The introspection secret and
   // session identities then travel unencrypted, so only use it on a private
@@ -32,7 +32,7 @@ export interface VerifyInput {
 }
 
 // The authenticated identity attached to a request after verification.
-export interface IgnotiSession {
+export interface NymitySession {
   sessionId: string;
   userId: string;
   deviceId: string;
@@ -41,16 +41,16 @@ export interface IgnotiSession {
 }
 
 export type VerifyResult =
-  ({ valid: true } & IgnotiSession) | { valid: false; error: ServerErrorCode };
+  ({ valid: true } & NymitySession) | { valid: false; error: ServerErrorCode };
 
-// The request being authenticated. `ignoti` is set after verification succeeds.
+// The request being authenticated. `nymity` is set after verification succeeds.
 export interface AuthRequest {
   method: string;
   url: string;
   // Express keeps the unrouted URL here; preferred over `url` when present.
   originalUrl?: string;
   headers: IncomingHeaders;
-  ignoti?: IgnotiSession;
+  nymity?: NymitySession;
 }
 
 // Structural subset of an Express `Response`.

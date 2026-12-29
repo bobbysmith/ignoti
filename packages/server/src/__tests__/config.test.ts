@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const VALID_DB_URL = 'postgresql://user:pass@localhost:5432/ignoti';
+const VALID_DB_URL = 'postgresql://user:pass@localhost:5432/nymity';
 const VALID_ORIGIN = 'http://localhost:5173';
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace'] as const;
 const MOCK_URL = 'https://app.example.com';
@@ -316,10 +316,10 @@ describe('config', () => {
   });
 
   describe('RP_NAME', () => {
-    it('defaults to "Ignoti" when RP_NAME is not set', async () => {
+    it('defaults to "Nymity" when RP_NAME is not set', async () => {
       stubEnv();
       const config = await loadConfig();
-      expect(config.RP_NAME).toBe('Ignoti');
+      expect(config.RP_NAME).toBe('Nymity');
     });
 
     it('uses the provided RP_NAME value', async () => {

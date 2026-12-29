@@ -7,7 +7,7 @@
  * session still works but does not survive a reload.
  */
 
-const DB_NAME = 'ignoti';
+const DB_NAME = 'nymity';
 const STORE_NAME = 'session';
 const MAX_SESSION_ID_LENGTH = 128;
 
@@ -67,7 +67,7 @@ function isStoredSession(value: unknown): value is StoredSession {
   );
 }
 
-/** `scope` names the record, so sessions on different Ignoti servers do not collide. */
+/** `scope` names the record, so sessions on different Nymity servers do not collide. */
 export function createSessionKeyStore(scope: string): SessionKeyStore {
   const remove = async (): Promise<void> => {
     try {

@@ -7,7 +7,7 @@ export function Landing() {
       <Header />
 
       <section>
-        <h1>Ignoti</h1>
+        <h1>Nymity</h1>
         <p>The unknown.</p>
         <p>
           <Link to="/demo">→ try it</Link>

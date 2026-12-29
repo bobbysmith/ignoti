@@ -1,5 +1,5 @@
-import type { ServerErrorCode } from '@ignoti/shared';
-import { PROTOCOL_VALIDATION, SERVER_ERROR_CODES, SESSION_AUTH_SCHEME } from '@ignoti/shared';
+import type { ServerErrorCode } from '@nymity/shared';
+import { PROTOCOL_VALIDATION, SERVER_ERROR_CODES, SESSION_AUTH_SCHEME } from '@nymity/shared';
 
 export type { ServerErrorCode };
 export {
@@ -88,9 +88,9 @@ export const ROUTES = {
 
 export const AUTH_HEADERS = {
   AUTHORIZATION: 'authorization',
-  SESSION_NONCE: 'x-ignoti-nonce',
-  SESSION_SIGNATURE: 'x-ignoti-signature',
-  SESSION_TIMESTAMP: 'x-ignoti-timestamp',
+  SESSION_NONCE: 'x-nymity-nonce',
+  SESSION_SIGNATURE: 'x-nymity-signature',
+  SESSION_TIMESTAMP: 'x-nymity-timestamp',
 } as const;
 
 export const SESSION_SIG_TOLERANCE_SECONDS = 60;

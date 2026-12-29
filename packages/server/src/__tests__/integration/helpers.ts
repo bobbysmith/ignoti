@@ -4,7 +4,7 @@ import {
   canonicalRequestUrl,
   ROOT_BINDING_TYP,
   SESSION_BINDING_TYP,
-} from '@ignoti/shared';
+} from '@nymity/shared';
 import { type CryptoKey, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { config } from '../../config.js';
 import { sql } from '../../db/client.js';
@@ -94,10 +94,10 @@ export async function buildSessionHeadersForUrl(
   const sigBuffer = await crypto.subtle.sign('Ed25519', privateKey, bytes);
   const signature = Buffer.from(sigBuffer).toString('base64url');
   return {
-    Authorization: `Ignoti-Session ${sessionId}`,
-    'X-Ignoti-Timestamp': String(iat),
-    'X-Ignoti-Nonce': jti,
-    'X-Ignoti-Signature': signature,
+    Authorization: `Nymity-Session ${sessionId}`,
+    'X-Nymity-Timestamp': String(iat),
+    'X-Nymity-Nonce': jti,
+    'X-Nymity-Signature': signature,
   };
 }
 

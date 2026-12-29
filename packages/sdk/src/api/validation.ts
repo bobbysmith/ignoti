@@ -3,7 +3,7 @@
  */
 
 import { VALIDATION } from '@/constants';
-import { ErrorCodes, IgnotiError } from '../core/errors';
+import { ErrorCodes, NymityError } from '../core/errors';
 
 /**
  * Validates a string input with length constraints
@@ -11,7 +11,7 @@ import { ErrorCodes, IgnotiError } from '../core/errors';
  * @param fieldName - Name of the field for error messages
  * @param maxLength - Maximum allowed length
  * @returns Trimmed string if valid
- * @throws IgnotiError if validation fails
+ * @throws NymityError if validation fails
  */
 export function validateString(
   value: unknown,
@@ -19,16 +19,16 @@ export function validateString(
   maxLength: number = VALIDATION.MAX_STRING_LENGTH
 ): string {
   if (!value || typeof value !== 'string') {
-    throw new IgnotiError(`Invalid ${fieldName} provided`, ErrorCodes.INVALID_INPUT);
+    throw new NymityError(`Invalid ${fieldName} provided`, ErrorCodes.INVALID_INPUT);
   }
 
   const trimmed = value.trim();
   if (trimmed.length === 0) {
-    throw new IgnotiError(`${fieldName} cannot be empty`, ErrorCodes.INVALID_INPUT);
+    throw new NymityError(`${fieldName} cannot be empty`, ErrorCodes.INVALID_INPUT);
   }
 
   if (trimmed.length > maxLength) {
-    throw new IgnotiError(
+    throw new NymityError(
       `${fieldName} exceeds maximum length of ${maxLength}`,
       ErrorCodes.INVALID_INPUT
     );
@@ -44,11 +44,11 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * @param value - Value to validate
  * @param fieldName - Name of the field for error messages
  * @returns The value, unchanged
- * @throws IgnotiError if the value is not a UUID
+ * @throws NymityError if the value is not a UUID
  */
 export function validateUuid(value: unknown, fieldName: string): string {
   if (typeof value !== 'string' || !UUID_RE.test(value)) {
-    throw new IgnotiError(`${fieldName} must be a UUID`, ErrorCodes.INVALID_INPUT);
+    throw new NymityError(`${fieldName} must be a UUID`, ErrorCodes.INVALID_INPUT);
   }
   return value;
 }

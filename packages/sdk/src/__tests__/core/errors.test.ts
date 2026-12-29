@@ -1,32 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { ErrorCodes, IgnotiError } from '../../core/errors';
+import { ErrorCodes, NymityError } from '../../core/errors';
 
-describe('IgnotiError', () => {
+describe('NymityError', () => {
   it('sets name, message, and code', () => {
-    const err = new IgnotiError('bad thing', ErrorCodes.INVALID_INPUT);
-    expect(err.name).toBe('IgnotiError');
+    const err = new NymityError('bad thing', ErrorCodes.INVALID_INPUT);
+    expect(err.name).toBe('NymityError');
     expect(err.message).toBe('bad thing');
     expect(err.code).toBe(ErrorCodes.INVALID_INPUT);
   });
 
   it('sets httpStatus when provided', () => {
-    const err = new IgnotiError('not found', ErrorCodes.API_ERROR, undefined, 404);
+    const err = new NymityError('not found', ErrorCodes.API_ERROR, undefined, 404);
     expect(err.httpStatus).toBe(404);
   });
 
   it('httpStatus is undefined when not provided', () => {
-    const err = new IgnotiError('oops', ErrorCodes.CRYPTOGRAPHY_ERROR);
+    const err = new NymityError('oops', ErrorCodes.CRYPTOGRAPHY_ERROR);
     expect(err.httpStatus).toBeUndefined();
   });
 
   it('attaches cause', () => {
     const cause = new Error('root cause');
-    const err = new IgnotiError('wrapper', ErrorCodes.API_ERROR, cause);
+    const err = new NymityError('wrapper', ErrorCodes.API_ERROR, cause);
     expect(err.cause).toBe(cause);
   });
 
   it('works without cause', () => {
-    const err = new IgnotiError('no cause', ErrorCodes.NO_KEYS);
+    const err = new NymityError('no cause', ErrorCodes.NO_KEYS);
     expect(err.cause).toBeUndefined();
   });
 

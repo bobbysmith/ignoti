@@ -28,8 +28,8 @@ export {
   validateMnemonic,
   verify,
 } from './core/crypto';
-export { ErrorCodes, IgnotiError } from './core/errors';
-export { Ignoti } from './ignoti';
+export { ErrorCodes, NymityError } from './core/errors';
+export { Nymity } from './nymity';
 export type {
   // API Client types
   ApiClientOptions,
@@ -45,12 +45,12 @@ export type {
   FormattedCreatePasskeyResponse,
   FormattedGetPasskeyAssertionResponse,
   GetDevicesResponse,
-  // Ignoti SDK types
-  IgnotiOptions,
   // Core types
   KeyPair,
   LoginRequest,
   LoginResponse,
+  // Nymity SDK types
+  NymityOptions,
   RecoverAccountRequest,
   RecoverAccountResponse,
   RecoverIdentityResult,
