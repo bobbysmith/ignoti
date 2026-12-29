@@ -26,8 +26,8 @@ export function MnemonicView({
         <button type="button" onClick={handleCopy}>
           {copied ? '✓ copied' : 'copy'}
         </button>
-        <button type="button" onClick={onContinue}>
-          → continue to sign in
+        <button type="button" className="primary" onClick={onContinue}>
+          continue to sign in
         </button>
       </div>
     </>

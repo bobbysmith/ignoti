@@ -24,8 +24,8 @@ export function Demo() {
       <main className="app-main app-main--centered">
         <div className="flyer">
           <h1 className="flyer-title">Nymity</h1>
-          <button type="button" onClick={() => setAuthView('signup')}>
-            → enter
+          <button type="button" className="primary" onClick={() => setAuthView('signup')}>
+            enter
           </button>
         </div>
       </main>

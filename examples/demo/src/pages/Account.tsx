@@ -171,8 +171,8 @@ export function Account() {
             Call <code>getSessionHeaders</code> to sign an authenticated request, then send it to
             the backend. The server verifies the session signature and responds.
           </p>
-          <button type="button" onClick={handleSignRequest}>
-            → sign &amp; call GET /api/sessions
+          <button type="button" className="primary" onClick={handleSignRequest}>
+            sign &amp; call GET /api/sessions
           </button>
           {signedHeaders && (
             <pre style={{ marginTop: '1rem', overflowX: 'auto' }}>
@@ -238,7 +238,7 @@ export function Account() {
                             style={{ width: '100%' }}
                           />
                           <button type="button" onClick={handleRevokeDevice}>
-                            → confirm revoke
+                            confirm revoke
                           </button>
                         </td>
                       </tr>

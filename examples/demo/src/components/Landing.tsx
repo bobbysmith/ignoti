@@ -6,12 +6,14 @@ export function Landing() {
     <div className="container" style={{ paddingTop: 'var(--header-height)' }}>
       <Header />
 
-      <section>
-        <h1>Nymity</h1>
-        <p>The unknown.</p>
-        <p>
-          <Link to="/demo">→ try it</Link>
+      <section className="hero">
+        <h1>nymity</h1>
+        <p className="prompt">
+          $ npm install <span className="accent">@nymity/sdk</span>
         </p>
+        <Link to="/demo" className="button primary">
+          enter the demo
+        </Link>
       </section>
 
       <hr />

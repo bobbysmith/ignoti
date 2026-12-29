@@ -69,8 +69,8 @@ export function AuthForm({
     return (
       <>
         <p>Authenticate with your passkey.</p>
-        <button type="button" onClick={handleLogin} disabled={loading}>
-          {loading ? 'authenticating...' : '→ sign in with passkey'}
+        <button type="button" className="primary" onClick={handleLogin} disabled={loading}>
+          {loading ? 'authenticating...' : 'sign in with passkey'}
         </button>
         <p className="modal-footer">
           no account?{' '}
@@ -102,8 +102,8 @@ export function AuthForm({
     return (
       <>
         <p>Create a new identity. A passkey will be registered on this device.</p>
-        <button type="button" onClick={handleSignup} disabled={loading}>
-          {loading ? 'creating...' : '→ create identity'}
+        <button type="button" className="primary" onClick={handleSignup} disabled={loading}>
+          {loading ? 'creating...' : 'create identity'}
         </button>
         <p className="modal-footer">
           already have an account?{' '}
@@ -120,10 +120,8 @@ export function AuthForm({
     <>
       <p>Enter your 12-word recovery phrase to register this device.</p>
       <input ref={mnemonicRef} placeholder="word1 word2 word3 ..." style={{ width: '100%' }} />
-      <br />
-      <br />
-      <button type="button" onClick={handleRecover} disabled={loading}>
-        {loading ? 'recovering...' : '→ recover identity'}
+      <button type="button" className="primary" onClick={handleRecover} disabled={loading}>
+        {loading ? 'recovering...' : 'recover identity'}
       </button>
       <p className="modal-footer">
         <button type="button" className="link-btn" onClick={() => onSwitchView('login')}>
