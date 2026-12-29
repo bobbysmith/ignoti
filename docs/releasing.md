@@ -26,10 +26,11 @@ deleted.
 ## The release environment
 
 Both publish jobs run in the `release` GitHub environment, which only accepts deployments from `v*` tags. The Docker Hub
-credentials are environment secrets, so no other workflow or branch can read them:
+credentials live in that environment, so no other workflow or branch can read them:
 
-- `DOCKERHUB_USERNAME`: `nymity`
-- `DOCKERHUB_TOKEN`: a Docker Hub personal access token for the `nymity` account with Read & Write scope
+- `DOCKERHUB_USERNAME` (environment variable): `nymity`
+- `DOCKERHUB_TOKEN` (environment secret): a Docker Hub personal access token for the `nymity` account with Read & Write
+  scope
 
 npm needs no secret. The npm job authenticates with npm trusted publishing (OIDC), and npm attaches provenance to each
 package.
