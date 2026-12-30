@@ -3,6 +3,10 @@
 All notable changes to the Nymity packages and server image. Versions follow [Semantic Versioning](https://semver.org),
 and every release ships `@nymity/sdk`, `@nymity/verify` and the `nymity/server` image at the same version.
 
+## Unreleased
+
+- `@nymity/sdk` ships `dist/THIRD_PARTY_LICENSES` with the license notices of the libraries bundled into it.
+
 ## 0.2.0
 
 - Relicensed the server (`packages/server` and the `nymity/server` image) under AGPL-3.0-only. `@nymity/sdk` and
