@@ -63,7 +63,7 @@ For a full walkthrough see [docs/getting-started.md](./docs/getting-started.md).
 
 Nymity ships as a Docker image, `nymity/server` on Docker Hub. The included `docker-compose.yml` pulls it, starts
 it with a Postgres database, and runs migrations automatically on first boot. Set `NYMITY_IMAGE` in `.env` to pin
-a version, for example `NYMITY_IMAGE=nymity/server:v0.1.0`.
+a version, for example `NYMITY_IMAGE=nymity/server:v0.2.0`.
 
 ```bash
 curl -O https://raw.githubusercontent.com/nymity/nymity/main/docker-compose.yml
