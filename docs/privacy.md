@@ -29,7 +29,8 @@ Here is the complete list of what ends up in the database.
 - Created, expiry, last-used, and revoked timestamps
 
 **Operational tables (not per-user data):**
-- `challenges` - single-use login/register/recover nonces with an expiry, deleted once expired
+- `challenges` - single-use login/register/recover nonces with an expiry, deleted once expired. Registration and
+  recovery challenges reference the user they were issued to
 - `session_nonces` - per-request replay-prevention IDs (a UUID and an expiry), deleted once expired
 
 **In the user's browser:**
@@ -54,7 +55,7 @@ The `userId` stored in your database is a random UUID generated at registration.
 
 ## Stale data is deleted automatically
 
-Sessions and challenges are garbage collected on a schedule. The server runs the cleanup in-process every hour by default (`GC_INTERVAL_SECONDS`), so a stock deployment prunes itself with no extra setup; you can disable it and drive `nymity_gc()` from an external scheduler instead. Expired challenges and nonces are removed on the next sweep; sessions are removed seven days after they expire or are revoked. The database does not accumulate years of login history by default. What was not collected cannot be subpoenaed, breached, or sold.
+Sessions and challenges are garbage collected on a schedule. The server runs the cleanup in-process every hour by default (`GC_INTERVAL_SECONDS`), so a stock deployment prunes itself with no extra setup; you can disable it and drive `nymity_gc()` from an external scheduler instead. Expired challenges and nonces are removed on the next sweep; sessions are removed seven days after they expire or are revoked, and revoked devices seven days after revocation. The database does not accumulate years of login history by default. What was not collected cannot be subpoenaed, breached, or sold.
 
 ## GDPR and data minimization
 
@@ -68,7 +69,7 @@ The server does record when a device was last used and how many times it has aut
 
 The transports field reveals something minor about the user's authenticator type (whether it is a platform authenticator like Face ID or a roaming key like a USB security key). This is a WebAuthn technical requirement, not a tracking mechanism, but it is worth knowing it is there.
 
-Server logs record the method and path of each request but not the client IP: Nymity overrides the framework's default request-log serializer, which would otherwise include the remote address. Nothing in the database or the default logs ties a request to an IP. If you place a reverse proxy or load balancer in front of the server, that layer may keep its own access logs with client IPs — that is outside Nymity's control, so configure it in line with your privacy posture.
+Server logs record the method and path of each request but not the client IP: Nymity overrides the framework's default request-log serializer, which would otherwise include the remote address. Nothing in the database or the default logs ties a request to an IP. If you place a reverse proxy or load balancer in front of the server, that layer may keep its own access logs with client IPs. That is outside Nymity's control, so configure it in line with your privacy posture.
 
 ## No device fingerprinting via attestation
 

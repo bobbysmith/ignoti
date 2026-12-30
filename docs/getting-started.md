@@ -43,7 +43,7 @@ Start the stack:
 docker compose up -d
 ```
 
-Compose pulls the `nymity/server` image from Docker Hub. To pin a version, add `NYMITY_IMAGE=nymity/server:v1.0.0`
+Compose pulls the `nymity/server` image from Docker Hub. To pin a version, add `NYMITY_IMAGE=nymity/server:v0.1.0`
 (or any released tag) to `.env`. The server starts on port `8787`. Database migrations run automatically on first
 boot.
 
@@ -71,7 +71,7 @@ Create a single `Nymity` instance for your app and call `init()` before using an
 import { Nymity } from '@nymity/sdk';
 
 export const nymity = new Nymity({
-  backendUrl: 'https://myapp.com:8787',
+  backendUrl: 'https://auth.myapp.com', // must equal PUBLIC_URL
 });
 
 nymity.init();
@@ -216,7 +216,7 @@ npm install @nymity/verify
 import { NymityVerifier } from '@nymity/verify';
 
 const verifier = new NymityVerifier({
-  serverUrl: 'https://your-nymity-server.example.com',
+  serverUrl: 'https://auth.myapp.com',
   // The public URL of this backend, as the browser addresses it
   publicUrl: 'https://api.myapp.com',
   // The Nymity server's INTROSPECTION_SECRET
@@ -289,7 +289,8 @@ Revoke a device using the mnemonic. This immediately invalidates all sessions on
 await nymity.revokeDevice(deviceId, mnemonic, userId, credentialId);
 ```
 
-`userId` and `credentialId` are available from `createIdentity()`, `recoverIdentity()`, or a prior `getDevices()` call.
+`userId` comes from `getSession()`, `createIdentity()`, or `recoverIdentity()`. `deviceId` and `credentialId` come from
+`getDevices()`.
 
 ---
 

@@ -63,7 +63,7 @@ For a full walkthrough see [docs/getting-started.md](./docs/getting-started.md).
 
 Nymity ships as a Docker image, `nymity/server` on Docker Hub. The included `docker-compose.yml` pulls it, starts
 it with a Postgres database, and runs migrations automatically on first boot. Set `NYMITY_IMAGE` in `.env` to pin
-a version, for example `NYMITY_IMAGE=nymity/server:v1.0.0`.
+a version, for example `NYMITY_IMAGE=nymity/server:v0.1.0`.
 
 ```bash
 curl -O https://raw.githubusercontent.com/nymity/nymity/main/docker-compose.yml
@@ -146,7 +146,7 @@ add a shared limit at your load balancer or proxy (see [docs/security.md](./docs
 | `RP_NAME`               | No       | `Nymity`                | Display name shown to users in passkey dialogs.                                                                                                                                                                                                                               |
 | `RP_ORIGIN`             | Yes      | `http://localhost:5173` | Allowed origin(s). Must match your frontend exactly (scheme and host and port). Comma-separated for multiple origins.                                                                                                                                                         |
 | `CHALLENGE_TTL_SECONDS` | No       | `300` (5 min)           | How long a WebAuthn challenge stays valid. Min: 30, max: 3600.                                                                                                                                                                                                                |
-| `SESSION_TTL_SECONDS`   | No       | `86400` (24 hr)         | How long a session token stays valid. Min: 60, max: 2592000 (30 days).                                                                                                                                                                                                        |
+| `SESSION_TTL_SECONDS`   | No       | `86400` (24 hr)         | How long a session stays valid. Min: 60, max: 2592000 (30 days).                                                                                                                                                                                                              |
 | `DB_PREPARE`            | No       | `true`                  | Set to `false` when using a transaction pooler that does not support prepared statements.                                                                                                                                                                                     |
 | `PORT`                  | No       | `8787`                  | Port the server listens on.                                                                                                                                                                                                                                                   |
 | `HOST`                  | No       | `0.0.0.0`               | Network interface to bind to.                                                                                                                                                                                                                                                 |
@@ -170,7 +170,7 @@ time.
 
 **Session signature timing:**
 
-Every authenticated request includes a signed timestamp. The server accepts signatures within a 60-second window to absorb normal clock skew. If your deployment has clients with persistently skewed clocks (more than a minute off), authenticated requests will fail with `SESSION_TIMESTAMP_OUT_OF_RANGE`. This window is currently a server-side constant in `src/constants.ts`; surface it as an env var if you need a different tolerance.
+Every authenticated request includes a signed timestamp. The server accepts signatures within a 60-second window to absorb normal clock skew. If your deployment has clients with persistently skewed clocks (more than a minute off), authenticated requests will fail with `session_timestamp_out_of_range`, which the SDK reports as `CLOCK_SKEW`. This window is currently a server-side constant, `SESSION_SIG_TOLERANCE_SECONDS` in `packages/server/src/constants.ts`.
 
 **Database:**
 

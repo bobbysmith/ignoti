@@ -160,8 +160,8 @@ We use a per-account opaque UUID, but downstream integrators must not echo it ba
 | Root key derivation   | BLAKE2b KDF on BIP39 seed                                         | `@noble/hashes`                      |
 | Root signatures       | Ed25519                                                           | `@noble/curves` (public key) + WebCrypto (signing) |
 | Session key           | Ed25519, non-extractable                                         | WebCrypto (`crypto.subtle`)          |
-| Device authentication | WebAuthn (ES256 / RS256)                                          | Browser and `@simplewebauthn/server` |
-| Hashing               | BLAKE2b-256                                                       | `@noble/hashes`                      |
+| Device authentication | WebAuthn (EdDSA / ES256 / RS256)                                  | Browser and `@simplewebauthn/server` |
+| Attestation hash      | SHA-256 of the attestation, signed by the root key                | WebCrypto (`crypto.subtle`)          |
 | Random                | `crypto.getRandomValues` (client) / `crypto.randomBytes` (server) | Native                               |
 
 We do not roll our own crypto. Any change to this table requires explicit security review.
@@ -170,8 +170,8 @@ We do not roll our own crypto. Any change to this table requires explicit securi
 
 - **The user** trusts: their authenticator, their browser, the integrating site's origin, and transitively the 
   Nymity SDK shipped to that origin.
-- **The integrator** trusts: the SDK source they audit, the Nymity server they self-host or the Cloud they pay, the 
-  user's authenticator.
+- **The integrator** trusts: the SDK source they audit, the Nymity server they self-host, the user's 
+  authenticator.
 - **The Nymity server** trusts: nothing about the client. Every request is verified by signature. The server treats 
   client input as adversarial.
 
@@ -181,7 +181,7 @@ These are not optional. A deployment that violates them is not implementing the 
 
 1. **TLS everywhere.** WebAuthn refuses non-HTTPS origins outside `localhost`, and the SDK refuses a non-HTTPS 
    `backendUrl` outside `localhost`. The server must enforce HTTPS at the infrastructure level too.
-2. **No PII in logs.** The server's request logger is configured to omit the client IP (custom `req` serializer), so the default logs carry method and path but no address. Keep it that way: never log signatures, public keys, IPs joined to user IDs, or request bodies near auth code. Note a reverse proxy in front of the server may keep its own IP access logs — configure that layer accordingly.
+2. **No PII in logs.** The server's request logger is configured to omit the client IP (custom `req` serializer), so the default logs carry method and path but no address. Keep it that way: never log signatures, public keys, IPs joined to user IDs, or request bodies near auth code. Note a reverse proxy in front of the server may keep its own IP access logs, so configure that layer accordingly.
 3. **Tight CORS.** Only the origins listed in `RP_ORIGIN` are allowed (it is a comma-separated list; every entry must be a subdomain of `RP_ID`).
 4. **Constant-time comparisons** for any signature/public-key check.
 5. **Challenge GC.** Expired challenges must be deleted, not just marked consumed.

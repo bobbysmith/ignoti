@@ -175,6 +175,15 @@ pre code.hljs {
   color: var(--text);
 }
 
+.table-scroll {
+  margin: 0 0 var(--space-6);
+  overflow-x: auto;
+}
+
+.table-scroll > table {
+  margin: 0;
+}
+
 table {
   width: 100%;
   margin: 0 0 var(--space-6);
@@ -188,6 +197,9 @@ td {
   padding: var(--space-1) var(--space-4) var(--space-1) 0;
   text-align: left;
   vertical-align: top;
+}
+
+.dashboard-section td:last-child {
   overflow-wrap: anywhere;
 }
 
@@ -471,91 +483,29 @@ input:focus-visible {
   margin: 0 0 var(--space-3);
 }
 
-.flyer {
-  text-align: center;
-}
-
-.flyer-title {
-  margin: 0 0 var(--space-8);
-  color: var(--bright);
-  font-size: clamp(3rem, 10vw, 4.5rem);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 1;
-}
-
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-4);
-  z-index: 100;
-}
-
-.modal-backdrop-close {
-  position: absolute;
-  inset: 0;
-  padding: 0;
-  background: rgba(0, 0, 0, 0.85);
-  border: none;
-  cursor: default;
-}
-
-.modal-backdrop-close::before,
-.modal-backdrop-close::after {
-  content: none;
-}
-
-.modal {
-  position: relative;
-  z-index: 1;
+.panel {
   width: 100%;
   max-width: 440px;
   padding: var(--space-6);
-  background-color: var(--bg);
   border: 1px solid var(--line-strong);
 }
 
-.modal-titlebar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-4);
+.panel h2 {
+  margin: 0 0 var(--space-4);
 }
 
-.modal-titlebar h2 {
-  margin: 0;
-}
-
-.modal-titlebar button {
-  padding: 0;
-  border: none;
-  color: var(--muted);
-}
-
-.modal-titlebar button::before,
-.modal-titlebar button::after {
-  content: none;
-}
-
-.modal-titlebar button:hover:not(:disabled) {
-  color: var(--bright);
-}
-
-.modal p:not(.modal-footer) {
+.panel p:not(.panel-footer) {
   margin-top: 0;
   color: var(--soft);
 }
 
-.modal pre {
+.panel pre {
   white-space: pre-wrap;
   word-spacing: 0.3em;
   color: var(--bright);
 }
 
-.modal-footer {
+.panel-footer {
   margin: var(--space-6) 0 0;
   color: var(--muted);
 }
