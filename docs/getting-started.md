@@ -43,9 +43,9 @@ Start the stack:
 docker compose up -d
 ```
 
-Compose pulls the `nymity/server` image from Docker Hub. To pin a version, add `NYMITY_IMAGE=nymity/server:v0.2.1`
-(or any released tag) to `.env`. The server starts on port `8787`. Database migrations run automatically on first
-boot.
+Compose pulls the `nymity/server` image from Docker Hub. It is published for `linux/amd64` and `linux/arm64`. To pin
+a version, add `NYMITY_IMAGE=nymity/server:v0.2.2` (or any released tag) to `.env`. The server starts on port `8787`.
+Database migrations run automatically on first boot.
 
 > **WebAuthn requires a secure context.** Your frontend must be served over HTTPS (the sole
 > exception is `localhost` during development). Over plain HTTP on any other host the browser

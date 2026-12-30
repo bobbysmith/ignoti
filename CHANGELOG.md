@@ -3,7 +3,7 @@
 All notable changes to the Nymity packages and server image. Versions follow [Semantic Versioning](https://semver.org),
 and every release ships `@nymity/sdk`, `@nymity/verify` and the `nymity/server` image at the same version.
 
-## Unreleased
+## 0.2.2
 
 - The `nymity/server` image is published for `linux/arm64` as well as `linux/amd64`.
 
