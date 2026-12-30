@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dts from 'vite-plugin-dts';
 import { defineConfig } from 'vitest/config';
+import { thirdPartyLicenses } from './third-party-licenses.ts';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
@@ -20,7 +21,7 @@ export default defineConfig({
     },
     rollupOptions: {},
   },
-  plugins: [dts({ bundleTypes: true })],
+  plugins: [dts({ bundleTypes: true }), thirdPartyLicenses()],
   test: {
     coverage: {
       provider: 'v8',
