@@ -72,7 +72,7 @@ export function AuthForm({
         <button type="button" className="primary" onClick={handleLogin} disabled={loading}>
           {loading ? 'authenticating...' : 'sign in with passkey'}
         </button>
-        <p className="modal-footer">
+        <p className="panel-footer">
           no account?{' '}
           <button type="button" className="link-btn" onClick={() => onSwitchView('signup')}>
             sign up
@@ -105,7 +105,7 @@ export function AuthForm({
         <button type="button" className="primary" onClick={handleSignup} disabled={loading}>
           {loading ? 'creating...' : 'create identity'}
         </button>
-        <p className="modal-footer">
+        <p className="panel-footer">
           already have an account?{' '}
           <button type="button" className="link-btn" onClick={() => onSwitchView('login')}>
             sign in
@@ -123,7 +123,7 @@ export function AuthForm({
       <button type="button" className="primary" onClick={handleRecover} disabled={loading}>
         {loading ? 'recovering...' : 'recover identity'}
       </button>
-      <p className="modal-footer">
+      <p className="panel-footer">
         <button type="button" className="link-btn" onClick={() => onSwitchView('login')}>
           back to sign in
         </button>

@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { AuthForm } from '../components/AuthForm';
-import { AuthModal } from '../components/AuthModal';
 import { Header } from '../components/Header';
 import type { AuthView } from '../types';
 
-function modalTitle(view: AuthView): string {
+function title(view: AuthView): string {
   if (view === 'login') {
     return 'sign in';
   }
@@ -15,26 +14,18 @@ function modalTitle(view: AuthView): string {
 }
 
 export function Demo() {
-  const [authView, setAuthView] = useState<AuthView | null>(null);
+  const [authView, setAuthView] = useState<AuthView>('signup');
 
   return (
     <>
       <Header slug="demo" />
 
       <main className="app-main app-main--centered">
-        <div className="flyer">
-          <h1 className="flyer-title">Nymity</h1>
-          <button type="button" className="primary" onClick={() => setAuthView('signup')}>
-            enter
-          </button>
-        </div>
-      </main>
-
-      {authView && (
-        <AuthModal title={modalTitle(authView)} onClose={() => setAuthView(null)}>
+        <section className="panel">
+          <h2>{title(authView)}</h2>
           <AuthForm view={authView} onSession={() => {}} onSwitchView={setAuthView} />
-        </AuthModal>
-      )}
+        </section>
+      </main>
     </>
   );
 }
