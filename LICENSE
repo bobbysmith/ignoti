@@ -1,13 +1,8 @@
-Portions of this repository are licensed as follows:
+Portions of this software are licensed as follows:
 
-- Everything under packages/server/, and the nymity/server Docker image built from it, is licensed under the
-  GNU Affero General Public License, version 3 only (AGPL-3.0-only). See packages/server/LICENSE.
-- Everything else, including @nymity/sdk, @nymity/verify, packages/shared, the examples and the docs, is licensed
-  under the MIT License below.
-
-Releases 0.1.0 and 0.1.1 were published entirely under the MIT License, and remain so.
-
----
+* All content residing under the "packages/server/" directory of this repository is licensed under the GNU Affero
+  General Public License, version 3 only, as defined in "packages/server/LICENSE".
+* All other content of this repository is licensed under the MIT License, as defined below.
 
 MIT License
 

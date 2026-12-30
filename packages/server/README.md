@@ -23,8 +23,7 @@ verified server-side; no cookies, no bearer tokens.
 
 ## License
 
-[AGPL-3.0-only](./LICENSE). See the [root README](../../README.md#license) for how the server and SDK
-licenses fit together.
+[AGPL-3.0-only](./LICENSE)
 
 ## Logging
 

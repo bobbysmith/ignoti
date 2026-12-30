@@ -5,8 +5,8 @@ and every release ships `@nymity/sdk`, `@nymity/verify` and the `nymity/server` 
 
 ## Unreleased
 
-- The server (`packages/server` and the `nymity/server` image) is now licensed under AGPL-3.0-only.
-  `@nymity/sdk` and `@nymity/verify` stay MIT. Releases up to 0.1.1 remain MIT.
+- Relicensed the server (`packages/server` and the `nymity/server` image) under AGPL-3.0-only. `@nymity/sdk` and
+  `@nymity/verify` remain MIT.
 
 ## 0.1.1
 

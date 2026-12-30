@@ -1,6 +1,6 @@
 # Nymity
 
-[![CI](https://github.com/nymity/nymity/actions/workflows/ci.yml/badge.svg)](https://github.com/nymity/nymity/actions/workflows/ci.yml) [![License: AGPL-3.0 server, MIT SDK](https://img.shields.io/badge/License-AGPL--3.0%20server%20%7C%20MIT%20SDK-blue.svg)](./LICENSE) [![npm](https://img.shields.io/npm/v/@nymity/sdk)](https://www.npmjs.com/package/@nymity/sdk)
+[![CI](https://github.com/nymity/nymity/actions/workflows/ci.yml/badge.svg)](https://github.com/nymity/nymity/actions/workflows/ci.yml) [![License: AGPL-3.0 / MIT](https://img.shields.io/badge/License-AGPL--3.0%20%2F%20MIT-blue.svg)](./LICENSE) [![npm](https://img.shields.io/npm/v/@nymity/sdk)](https://www.npmjs.com/package/@nymity/sdk)
 
 **A free, open-source, self-hosted authentication platform. A privacy-first alternative to auth that treats your users as the product.**
 
@@ -227,13 +227,6 @@ Nymity's cryptographic design is documented in [docs/threat-model.md](./docs/thr
 
 ## License
 
-Nymity is free and open source, under two licenses:
-
-- **The server** (`packages/server` and the `nymity/server` image) is [AGPL-3.0-only](./packages/server/LICENSE).
-  You can run it, modify it and use it for any app, commercial or not. If you run a modified version for other
-  people, you must share your changes under the same license.
-- **`@nymity/sdk` and `@nymity/verify`** are [MIT](./LICENSE). They go inside your own app and API, and place no
-  obligations on your code beyond keeping the license notice.
-
-Using an unmodified server with your app does not make your app subject to the AGPL. Releases 0.1.0 and 0.1.1 were
-published entirely under MIT.
+The server (`packages/server` and the `nymity/server` Docker image) is licensed under
+[AGPL-3.0-only](./packages/server/LICENSE). `@nymity/sdk`, `@nymity/verify` and all other content of this repository
+are licensed under [MIT](./LICENSE).
