@@ -3,6 +3,12 @@ import { Header } from '../components/Header';
 import { useSession } from '../context/session';
 import { nymity } from '../nymity';
 
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+function formatDate(value: string | number): string {
+  return dateFormat.format(new Date(value));
+}
+
 export function Account() {
   const { session } = useSession();
   const [devices, setDevices] = useState<Awaited<ReturnType<typeof nymity.getDevices>> | null>(
@@ -159,7 +165,7 @@ export function Account() {
               </tr>
               <tr>
                 <td>expires</td>
-                <td>{new Date(session.expiresAt).toLocaleString()}</td>
+                <td>{formatDate(session.expiresAt)}</td>
               </tr>
             </tbody>
           </table>
@@ -198,55 +204,39 @@ export function Account() {
           ) : devices.length === 0 ? (
             <p>none</p>
           ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>name</th>
-                  <th>registered</th>
-                  <th>last used</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {devices.map(d => (
-                  <>
-                    <tr key={d.id}>
-                      <td>{d.deviceName ?? 'unnamed'}</td>
-                      <td>{new Date(d.createdAt).toLocaleString()}</td>
-                      <td>{d.lastUsedAt ? new Date(d.lastUsedAt).toLocaleString() : '-'}</td>
-                      <td>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setRevokeTarget(
-                              revokeTarget?.deviceId === d.id
-                                ? null
-                                : { deviceId: d.id, credentialId: d.credentialId }
-                            )
-                          }
-                        >
-                          {revokeTarget?.deviceId === d.id ? 'cancel' : 'revoke'}
-                        </button>
-                      </td>
-                    </tr>
-                    {revokeTarget?.deviceId === d.id && (
-                      <tr key={`${d.id}-revoke`}>
-                        <td colSpan={4}>
-                          <input
-                            ref={mnemonicRef}
-                            placeholder="enter recovery phrase to confirm"
-                            style={{ width: '100%' }}
-                          />
-                          <button type="button" onClick={handleRevokeDevice}>
-                            confirm revoke
-                          </button>
-                        </td>
-                      </tr>
-                    )}
-                  </>
-                ))}
-              </tbody>
-            </table>
+            <ul className="item-list">
+              {devices.map(d => (
+                <li key={d.id}>
+                  <div className="item-head">
+                    <span className="item-title">{d.deviceName ?? 'unnamed'}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRevokeTarget(
+                          revokeTarget?.deviceId === d.id
+                            ? null
+                            : { deviceId: d.id, credentialId: d.credentialId }
+                        )
+                      }
+                    >
+                      {revokeTarget?.deviceId === d.id ? 'cancel' : 'revoke'}
+                    </button>
+                  </div>
+                  <div className="item-meta">
+                    <span>registered {formatDate(d.createdAt)}</span>
+                    <span>last used {d.lastUsedAt ? formatDate(d.lastUsedAt) : 'never'}</span>
+                  </div>
+                  {revokeTarget?.deviceId === d.id && (
+                    <div className="item-confirm">
+                      <input ref={mnemonicRef} placeholder="enter recovery phrase to confirm" />
+                      <button type="button" onClick={handleRevokeDevice}>
+                        confirm revoke
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
           )}
         </div>
 
@@ -258,32 +248,23 @@ export function Account() {
           ) : sessions.length === 0 ? (
             <p>none</p>
           ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>session</th>
-                  <th>created</th>
-                  <th>expires</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {sessions.map(s => (
-                  <tr key={s.id}>
-                    <td>
-                      {s.id.slice(0, 8)}…{s.isCurrent ? ' (this)' : ''}
-                    </td>
-                    <td>{new Date(s.createdAt).toLocaleString()}</td>
-                    <td>{new Date(s.expiresAt).toLocaleString()}</td>
-                    <td>
-                      <button type="button" onClick={() => handleRevokeSession(s.id)}>
-                        revoke
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <ul className="item-list">
+              {sessions.map(s => (
+                <li key={s.id}>
+                  <div className="item-head">
+                    <code className="item-title">{s.id}</code>
+                    <button type="button" onClick={() => handleRevokeSession(s.id)}>
+                      revoke
+                    </button>
+                  </div>
+                  <div className="item-meta">
+                    {s.isCurrent && <span className="item-tag">this session</span>}
+                    <span>created {formatDate(s.createdAt)}</span>
+                    <span>expires {formatDate(s.expiresAt)}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       </main>

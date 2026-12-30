@@ -483,6 +483,59 @@ input:focus-visible {
   margin: 0 0 var(--space-3);
 }
 
+.item-list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px dashed var(--line-strong);
+}
+
+.item-list > li {
+  margin: 0;
+  padding: var(--space-3) 0;
+  border-bottom: 1px dashed var(--line-strong);
+}
+
+.item-list > li::before {
+  content: none;
+}
+
+.item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.item-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.item-head > button {
+  flex: none;
+}
+
+.item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin-top: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.item-meta > span {
+  white-space: nowrap;
+}
+
+.item-tag {
+  color: var(--accent);
+}
+
+.item-confirm {
+  margin-top: var(--space-3);
+}
+
 .panel {
   width: 100%;
   max-width: 440px;
