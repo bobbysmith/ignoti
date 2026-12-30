@@ -7,7 +7,7 @@ and every release ships `@nymity/sdk`, `@nymity/verify` and the `nymity/server` 
 
 - Recovery tells the authenticator which passkeys the account already has, so it no longer creates a duplicate or
   overwrites one. Before, recovering on a device that already held the account's passkey (for example one synced
-  through iCloud Keychain, Google Password Manager or 1Password) could replace that passkey and leave its device
+  through iCloud Keychain, 1Password or Bitwarden) could replace that passkey and leave its device
   record unusable.
 - `recoverIdentity()` and `recoverAndLogin()` throw `INVALID_INPUT` when the authenticator already holds a passkey
   for the account, telling the user to sign in with it instead.

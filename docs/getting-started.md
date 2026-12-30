@@ -273,7 +273,7 @@ Recovery registers a new passkey for the existing account. The `userId` returned
 account is preserved.
 
 Recovery is only for a device that has no passkey for the account. Passkeys saved in a syncing password manager
-(iCloud Keychain, Google Password Manager, 1Password) already reach the user's other devices, so on those the user
+(iCloud Keychain, 1Password, Bitwarden) already reach the user's other devices, so on those the user
 signs in with `login()` instead. If they recover anyway, the server tells the authenticator which passkeys the
 account already has, the authenticator refuses to create a duplicate or overwrite one, and `recoverIdentity()`
 throws `INVALID_INPUT`. Show the error's message, which tells the user to sign in, or switch to your sign-in screen:
