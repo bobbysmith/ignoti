@@ -1,6 +1,6 @@
 {
   "name": "@nymity/verify",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Server-side session verification for Nymity. Validate signed session headers on your own backend.",
   "type": "module",
   "main": "./dist/index.js",

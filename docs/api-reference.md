@@ -90,6 +90,8 @@ Throws:
 
 Recovers an existing identity on a new device using the 12-word recovery phrase. Registers the current device's passkey under the existing account. Does not create a session - call `login()` after.
 
+The server lists the account's active passkeys in the registration options, so an authenticator that already holds one of them (for example a passkey synced through a password manager) refuses to create a duplicate or overwrite it. `recoverIdentity()` then throws `INVALID_INPUT`, and the user should sign in with `login()` instead.
+
 ```ts
 await nymity.recoverIdentity(words.join(' '));
 const session = await nymity.login();

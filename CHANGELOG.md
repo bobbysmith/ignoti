@@ -3,10 +3,14 @@
 All notable changes to the Nymity packages and server image. Versions follow [Semantic Versioning](https://semver.org),
 and every release ships `@nymity/sdk`, `@nymity/verify` and the `nymity/server` image at the same version.
 
-## Unreleased
+## 0.1.1
 
-- Recovery tells the authenticator which passkeys the account already has, so it will not duplicate or overwrite
-  one. The SDK reports that refusal as `INVALID_INPUT`, telling the user to sign in with the existing passkey.
+- Recovery tells the authenticator which passkeys the account already has, so it no longer creates a duplicate or
+  overwrites one. Before, recovering on a device that already held the account's passkey (for example one synced
+  through iCloud Keychain, Google Password Manager or 1Password) could replace that passkey and leave its device
+  record unusable.
+- `recoverIdentity()` and `recoverAndLogin()` throw `INVALID_INPUT` when the authenticator already holds a passkey
+  for the account, telling the user to sign in with it instead.
 
 ## 0.1.0
 

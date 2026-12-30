@@ -28,7 +28,7 @@ export async function createPasskey(
   } catch (error) {
     // The server excludes the account's existing passkeys, so an authenticator
     // that already holds one refuses with InvalidStateError.
-    if ((error as Error).name === 'InvalidStateError') {
+    if (error instanceof Error && error.name === 'InvalidStateError') {
       throw new NymityError(
         ERROR_MESSAGES.PASSKEY_ALREADY_REGISTERED,
         ErrorCodes.INVALID_INPUT,

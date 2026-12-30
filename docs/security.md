@@ -105,6 +105,13 @@ When a device is registered or recovered, the root-key signature covers a SHA-25
 being submitted, and the server checks that the attested credential is the one named in the signature. A request 
 modified in transit to carry a different passkey public key fails signature verification.
 
+## Recovery cannot overwrite an existing passkey
+
+When a user recovers on a device, the server tells the authenticator which passkeys the account already has. An 
+authenticator or password manager that holds one of them refuses to register another, so recovery never silently 
+replaces a working passkey or leaves a device record that nothing can sign in with. The user is told to sign in 
+with the passkey they already have.
+
 ## Account enumeration is blocked
 
 `/register` returns an identical response whether or not the mnemonic was seen before, so it never reveals prior 
