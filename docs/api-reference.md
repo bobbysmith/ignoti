@@ -352,12 +352,10 @@ Throws:
 
 ## Types
 
-Types are exported from the main entry or the dedicated types entry:
+Types are exported from the main entry:
 
 ```ts
 import type { SessionInfo, DeviceInfo, SessionListItem } from '@nymity/sdk';
-// or
-import type { SessionInfo, DeviceInfo, SessionListItem } from 'nymity/types';
 ```
 
 ### `NymityOptions`

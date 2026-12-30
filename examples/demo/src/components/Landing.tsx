@@ -98,15 +98,16 @@ export function Landing() {
         <h2>how it stays that way.</h2>
         <ul>
           <li>
-            <strong>Non-extractable private keys.</strong> Session and root private keys are
-            imported as WebCrypto <code>CryptoKey</code> objects with{' '}
-            <code>extractable: false</code>. The raw bytes never enter the JS heap. XSS can trigger
-            a signature but cannot steal the key.
+            <strong>Non-extractable private keys.</strong> Session keys are generated inside
+            WebCrypto with <code>extractable: false</code>, so their raw bytes never enter the JS
+            heap. The root key is derived from the mnemonic only when it is needed, imported the
+            same way, and its bytes are wiped right after. XSS can trigger a signature but cannot
+            steal the key.
           </li>
           <li>
             <strong>Per-request signed proofs.</strong> Every authenticated request carries a signed
-            payload binding the HTTP method, path, timestamp, and a UUID nonce. The server rejects
-            replays, expired timestamps, and reused nonces.
+            payload binding the HTTP method, full URL, timestamp, and a UUID nonce. The server
+            rejects replays, expired timestamps, and reused nonces.
           </li>
           <li>
             <strong>No cookies.</strong> The session ID and its non-extractable key are kept in
@@ -114,8 +115,9 @@ export function Landing() {
             token to steal and no cookie for a cross-site request to ride on.
           </li>
           <li>
-            <strong>Account enumeration protection.</strong> The recovery endpoint returns identical
-            responses and takes identical time whether or not a root public key exists. An attacker
+            <strong>Account enumeration protection.</strong> Registration answers the same whether
+            or not an account exists. Recovery only says whether an account exists to someone who
+            sends its root public key, which can only be derived from the mnemonic. An attacker
             cannot probe for registered users.
           </li>
           <li>

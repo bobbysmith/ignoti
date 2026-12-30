@@ -4,7 +4,7 @@ Browser SDK for [Nymity](https://github.com/nymity/nymity), self-hosted authenti
 personal data. Users register with a passkey and a 12-word recovery phrase. There is no email, phone number, or
 password, and no OAuth provider.
 
-The SDK talks to an Nymity server you host. See the
+The SDK talks to a Nymity server you host. See the
 [getting started guide](https://github.com/nymity/nymity/blob/main/docs/getting-started.md) to deploy one.
 
 ## Install
