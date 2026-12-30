@@ -195,6 +195,8 @@ export const ERROR_MESSAGES = {
   PASSKEY_ASSERTION_CANCELLED:
     'Failed to get passkey assertion: user may have cancelled or no credentials found',
   PASSKEY_CREATION_FAILED: 'Passkey creation failed',
+  PASSKEY_ALREADY_REGISTERED:
+    'This authenticator already has a passkey for this account: sign in with it instead',
   PASSKEY_ASSERTION_FAILED: 'Passkey authentication failed',
 
   // API client configuration

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { sql } from '../../../db/client.js';
 import {
+  getCredentialsForUser,
   getDeviceByCredentialId,
   getDeviceById,
   getDevicesForUser,
@@ -26,6 +27,16 @@ const DEVICE_NAME = 'My Phone';
 describe('devices db queries', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+  });
+
+  describe('getCredentialsForUser', () => {
+    it('returns the credential ID and transports of each non-revoked device', async () => {
+      const rows = [{ credential_id: CREDENTIAL_ID, transports: ['internal'] }];
+      sqlMock.mockResolvedValueOnce(rows as never);
+      await expect(getCredentialsForUser(USER_ID)).resolves.toEqual(rows);
+      const query = sqlMock.mock.calls[0][0] as readonly string[];
+      expect(query.join('')).toContain('revoked_at is null');
+    });
   });
 
   describe('getDevicesForUser', () => {

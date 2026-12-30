@@ -105,7 +105,7 @@ Returns: `Promise<RecoverIdentityResult>`
 
 Throws:
 - `NOT_INITIALIZED`
-- `INVALID_INPUT` - invalid mnemonic phrase, no account matches the mnemonic, WebAuthn is not supported, or the user cancelled the passkey prompt
+- `INVALID_INPUT` - invalid mnemonic phrase, no account matches the mnemonic, WebAuthn is not supported, the user cancelled the passkey prompt, or the authenticator already holds a passkey for this account (sign in with it instead)
 - `CRYPTOGRAPHY_ERROR` - passkey creation failed
 - `API_ERROR` - server error
 

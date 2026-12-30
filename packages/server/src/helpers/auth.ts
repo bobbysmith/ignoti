@@ -24,13 +24,24 @@ export function extractChallenge(resp: WebAuthnResponse): string {
   return result.data.challenge;
 }
 
-export async function buildRegistrationOptions(userId: string) {
+export interface ExistingCredential {
+  id: string;
+  transports?: string[];
+}
+
+// existingCredentials makes an authenticator that already holds a passkey for
+// this account refuse to create or overwrite one.
+export async function buildRegistrationOptions(
+  userId: string,
+  existingCredentials: ExistingCredential[] = []
+) {
   return generateRegistrationOptions({
     rpName: config.RP_NAME,
     rpID: config.RP_ID,
     userName: userId,
     userID: new TextEncoder().encode(userId),
     attestationType: 'none',
+    excludeCredentials: existingCredentials,
     authenticatorSelection: {
       residentKey: 'preferred',
       userVerification: 'required',

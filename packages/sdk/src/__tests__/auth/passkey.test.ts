@@ -110,6 +110,16 @@ describe('Auth passkey', () => {
       await expect(createPasskey({} as never)).rejects.toThrow(NymityError);
     });
 
+    it('reports an already registered passkey as INVALID_INPUT', async () => {
+      vi.stubGlobal('window', { PublicKeyCredential: class {} });
+      const err = Object.assign(new Error('already registered'), { name: 'InvalidStateError' });
+      vi.stubGlobal('navigator', { credentials: { create: vi.fn().mockRejectedValue(err) } });
+      await expect(createPasskey({} as never)).rejects.toMatchObject({
+        code: 'INVALID_INPUT',
+        message: expect.stringContaining('already has a passkey for this account'),
+      });
+    });
+
     it('handles missing getTransports gracefully', async () => {
       const response = makeAttestationResponse({ getTransports: undefined });
       const cred = makeCredential(response);

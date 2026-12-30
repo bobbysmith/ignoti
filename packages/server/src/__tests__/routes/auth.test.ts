@@ -18,7 +18,11 @@ import {
   insertRecoverChallenge,
   insertRegisterChallenge,
 } from '../../db/queries/challenges.js';
-import { getDeviceByCredentialId, insertDevice } from '../../db/queries/devices.js';
+import {
+  getCredentialsForUser,
+  getDeviceByCredentialId,
+  insertDevice,
+} from '../../db/queries/devices.js';
 import { incrementSignCountWithChallenge } from '../../db/queries/login.js';
 import { insertSession } from '../../db/queries/sessions.js';
 import { getUserById, getUserByRootPublicKey, upsertUser } from '../../db/queries/users.js';
@@ -980,10 +984,27 @@ describe('auth', () => {
     describe('happy path', () => {
       beforeEach(() => {
         vi.mocked(getUserByRootPublicKey).mockResolvedValue({ id: VALID_USER_ID });
+        vi.mocked(getCredentialsForUser).mockResolvedValue([
+          { credential_id: 'cred-1', transports: ['internal'] },
+          { credential_id: 'cred-2', transports: null },
+        ]);
         vi.mocked(buildRegistrationOptions).mockResolvedValue({
           challenge: VALID_CHALLENGE,
         } as never);
         vi.mocked(insertRecoverChallenge).mockResolvedValue(undefined);
+      });
+
+      it("excludes the account's existing passkeys so an authenticator cannot duplicate or overwrite one", async () => {
+        await app.inject({
+          method: 'POST',
+          url: RECOVER_URL,
+          body: { rootPublicKey: VALID_ROOT_PUBLIC_KEY },
+        });
+        expect(getCredentialsForUser).toHaveBeenCalledWith(VALID_USER_ID);
+        expect(buildRegistrationOptions).toHaveBeenCalledWith(VALID_USER_ID, [
+          { id: 'cred-1', transports: ['internal'] },
+          { id: 'cred-2', transports: undefined },
+        ]);
       });
 
       it('returns 200 with userId and WebAuthn options for the existing user', async () => {

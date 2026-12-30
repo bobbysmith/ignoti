@@ -3,6 +3,11 @@
 All notable changes to the Nymity packages and server image. Versions follow [Semantic Versioning](https://semver.org),
 and every release ships `@nymity/sdk`, `@nymity/verify` and the `nymity/server` image at the same version.
 
+## Unreleased
+
+- Recovery tells the authenticator which passkeys the account already has, so it will not duplicate or overwrite
+  one. The SDK reports that refusal as `INVALID_INPUT`, telling the user to sign in with the existing passkey.
+
 ## 0.1.0
 
 First release.

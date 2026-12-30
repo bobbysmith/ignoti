@@ -30,6 +30,11 @@ interface DeviceListItem {
   last_used_at: Date | null;
 }
 
+interface DeviceCredential {
+  credential_id: string;
+  transports: string[] | null;
+}
+
 interface DeviceId {
   id: string;
 }
@@ -40,6 +45,14 @@ export async function getDevicesForUser(userId: string): Promise<DeviceListItem[
     from devices
     where user_id = ${userId} and revoked_at is null
     order by created_at desc
+  `;
+}
+
+export async function getCredentialsForUser(userId: string): Promise<DeviceCredential[]> {
+  return sql<DeviceCredential[]>`
+    select credential_id, transports
+    from devices
+    where user_id = ${userId} and revoked_at is null
   `;
 }
 

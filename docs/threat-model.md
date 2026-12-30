@@ -142,7 +142,9 @@ mints an orphan credential in the authenticator on every wrong recovery phrase -
 problem (orphan credentials then surface in the login picker and fail later logins). The enumeration exposure is
 narrow: the root public key is derivable only from the mnemonic and is never exposed by the server, so the positive
 response is reachable only by someone who can already prove ownership of the account. An attacker without the
-mnemonic cannot produce a registered root public key and learns nothing. `RECOVER` remains rate limited
+mnemonic cannot produce a registered root public key and learns nothing. The positive response also lists the
+account's active credential IDs as `excludeCredentials`, so an authenticator that already holds one of its passkeys
+refuses to create a duplicate or overwrite it. `RECOVER` remains rate limited
 (`routes/auth.ts`).
 
 ### Denial of service
