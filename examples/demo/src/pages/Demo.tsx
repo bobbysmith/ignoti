@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AuthForm } from '../components/AuthForm';
 import { Header } from '../components/Header';
+import { SIGNED_IN_BEFORE_KEY } from '../context/session';
 import type { AuthView } from '../types';
 
 function title(view: AuthView): string {
@@ -14,7 +15,9 @@ function title(view: AuthView): string {
 }
 
 export function Demo() {
-  const [authView, setAuthView] = useState<AuthView>('signup');
+  const [authView, setAuthView] = useState<AuthView>(() =>
+    localStorage.getItem(SIGNED_IN_BEFORE_KEY) ? 'login' : 'signup'
+  );
 
   return (
     <>

@@ -551,8 +551,10 @@ pre.wrap {
 .panel {
   width: 100%;
   max-width: 440px;
-  padding: var(--space-6);
-  border: 1px solid var(--line-strong);
+}
+
+.copy-btn {
+  min-width: calc(12ch + 2 * var(--space-4) + 2px);
 }
 
 .panel h2 {

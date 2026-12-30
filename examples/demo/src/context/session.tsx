@@ -4,6 +4,8 @@ import { nymity } from '../nymity';
 import type { SessionInfo } from '../types';
 
 const STORAGE_KEY = 'nymity_userId';
+// Kept after sign out, so a returning visitor lands on sign in.
+export const SIGNED_IN_BEFORE_KEY = 'nymity_signedInBefore';
 
 interface SessionContextValue {
   session: SessionInfo | null;
@@ -24,6 +26,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (session) {
       localStorage.setItem(STORAGE_KEY, session.userId);
+      localStorage.setItem(SIGNED_IN_BEFORE_KEY, '1');
       setPersistedUserId(session.userId);
     } else if (!restoring) {
       localStorage.removeItem(STORAGE_KEY);
