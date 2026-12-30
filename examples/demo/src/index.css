@@ -175,6 +175,15 @@ pre code.hljs {
   color: var(--text);
 }
 
+.table-scroll {
+  margin: 0 0 var(--space-6);
+  overflow-x: auto;
+}
+
+.table-scroll > table {
+  margin: 0;
+}
+
 table {
   width: 100%;
   margin: 0 0 var(--space-6);
@@ -188,6 +197,9 @@ td {
   padding: var(--space-1) var(--space-4) var(--space-1) 0;
   text-align: left;
   vertical-align: top;
+}
+
+.dashboard-section td:last-child {
   overflow-wrap: anywhere;
 }
 

@@ -39,6 +39,13 @@ export function DocPage({
           remarkPlugins={[remarkGfm]}
           rehypePlugins={[[rehypeHighlight, rehypeHighlightOptions]]}
           components={{
+            table({ children }) {
+              return (
+                <div className="table-scroll">
+                  <table>{children}</table>
+                </div>
+              );
+            },
             a({ href, children }) {
               const route = href ? mdPathToRoute(href) : null;
               if (route) {
