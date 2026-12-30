@@ -3,6 +3,11 @@
 All notable changes to the Nymity packages and server image. Versions follow [Semantic Versioning](https://semver.org),
 and every release ships `@nymity/sdk`, `@nymity/verify` and the `nymity/server` image at the same version.
 
+## Unreleased
+
+- The server (`packages/server` and the `nymity/server` image) is now licensed under AGPL-3.0-only.
+  `@nymity/sdk` and `@nymity/verify` stay MIT. Releases up to 0.1.1 remain MIT.
+
 ## 0.1.1
 
 - Recovery tells the authenticator which passkeys the account already has, so it no longer creates a duplicate or
