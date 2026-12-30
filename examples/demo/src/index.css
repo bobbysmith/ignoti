@@ -199,10 +199,6 @@ td {
   vertical-align: top;
 }
 
-.dashboard-section td:last-child {
-  overflow-wrap: anywhere;
-}
-
 thead th {
   padding-top: var(--space-3);
   color: var(--muted);
@@ -481,6 +477,22 @@ input:focus-visible {
 
 .dashboard-section h2 {
   margin: 0 0 var(--space-3);
+}
+
+.account-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-10);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+pre.wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .item-list {

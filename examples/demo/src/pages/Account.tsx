@@ -130,71 +130,17 @@ export function Account() {
       <Header slug="demo" />
 
       <main className="app-main">
-        <div
-          className="dashboard-section"
-          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}
-        >
-          <button
-            type="button"
-            className="link-btn"
-            onClick={handleLogout}
-            disabled={loggingOut}
-            style={{ marginLeft: 'auto' }}
-          >
-            {loggingOut ? 'leaving...' : logoutError ? '→ retry leave' : '→ leave'}
+        <div className="account-bar">
+          <span>
+            user <code>{session.userId}</code>
+          </span>
+          <button type="button" className="link-btn" onClick={handleLogout} disabled={loggingOut}>
+            {loggingOut ? 'signing out...' : logoutError ? 'retry sign out' : 'sign out'}
           </button>
         </div>
         {logoutError && (
           <p style={{ color: 'var(--error-color)' }}>logout did not complete: {logoutError}</p>
         )}
-        <div className="dashboard-section">
-          <h2>session</h2>
-          <table>
-            <tbody>
-              <tr>
-                <td>user</td>
-                <td>{session.userId}</td>
-              </tr>
-              <tr>
-                <td>session</td>
-                <td>{session.sessionId}</td>
-              </tr>
-              <tr>
-                <td>device</td>
-                <td>{session.deviceId}</td>
-              </tr>
-              <tr>
-                <td>expires</td>
-                <td>{formatDate(session.expiresAt)}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div className="dashboard-section">
-          <h2>session signing</h2>
-          <p>
-            Call <code>getSessionHeaders</code> to sign an authenticated request, then send it to
-            the backend. The server verifies the session signature and responds.
-          </p>
-          <button type="button" className="primary" onClick={handleSignRequest}>
-            sign &amp; call GET /api/sessions
-          </button>
-          {signedHeaders && (
-            <pre style={{ marginTop: '1rem', overflowX: 'auto' }}>
-              {JSON.stringify(signedHeaders, null, 2)}
-            </pre>
-          )}
-          {apiError && <p style={{ color: 'var(--error-color)' }}>{apiError}</p>}
-          {apiResponse && (
-            <>
-              <p style={{ marginBottom: 0 }}>response from the backend:</p>
-              <pre style={{ marginTop: '0.5rem', overflowX: 'auto' }}>
-                {JSON.stringify(apiResponse, null, 2)}
-              </pre>
-            </>
-          )}
-        </div>
 
         <div className="dashboard-section">
           <h2>devices</h2>
@@ -223,6 +169,7 @@ export function Account() {
                     </button>
                   </div>
                   <div className="item-meta">
+                    {d.id === session.deviceId && <span className="item-tag">this device</span>}
                     <span>registered {formatDate(d.createdAt)}</span>
                     <span>last used {d.lastUsedAt ? formatDate(d.lastUsedAt) : 'never'}</span>
                   </div>
@@ -265,6 +212,31 @@ export function Account() {
                 </li>
               ))}
             </ul>
+          )}
+        </div>
+
+        <div className="dashboard-section">
+          <h2>session signing</h2>
+          <p>
+            Call <code>getSessionHeaders</code> to sign an authenticated request, then send it to
+            the backend. The server verifies the session signature and responds.
+          </p>
+          <button type="button" className="primary" onClick={handleSignRequest}>
+            sign &amp; call GET /api/sessions
+          </button>
+          {signedHeaders && (
+            <pre className="wrap" style={{ marginTop: '1rem' }}>
+              {JSON.stringify(signedHeaders, null, 2)}
+            </pre>
+          )}
+          {apiError && <p style={{ color: 'var(--error-color)' }}>{apiError}</p>}
+          {apiResponse && (
+            <>
+              <p style={{ marginBottom: 0 }}>response from the backend:</p>
+              <pre className="wrap" style={{ marginTop: '0.5rem' }}>
+                {JSON.stringify(apiResponse, null, 2)}
+              </pre>
+            </>
           )}
         </div>
       </main>
