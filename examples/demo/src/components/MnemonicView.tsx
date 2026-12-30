@@ -22,8 +22,8 @@ export function MnemonicView({
         again.
       </p>
       <pre>{mnemonic.join(' ')}</pre>
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
-        <button type="button" onClick={handleCopy}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
+        <button type="button" className="copy-btn" onClick={handleCopy}>
           {copied ? '✓ copied' : 'copy'}
         </button>
         <button type="button" className="primary" onClick={onContinue}>

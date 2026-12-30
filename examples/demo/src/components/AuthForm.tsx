@@ -110,6 +110,11 @@ export function AuthForm({
           <button type="button" className="link-btn" onClick={() => onSwitchView('login')}>
             sign in
           </button>
+          <br />
+          new device?{' '}
+          <button type="button" className="link-btn" onClick={() => onSwitchView('recover')}>
+            recover with your phrase
+          </button>
         </p>
         {error && <p>error: {error}</p>}
       </>
