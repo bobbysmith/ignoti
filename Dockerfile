@@ -1,4 +1,6 @@
-FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS base
+# The build stages run on the build machine's platform; only the runner stage is per-platform. This works because
+# no production dependency ships native code.
+FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 # Node 25+ images no longer ship corepack. It checks the pnpm hash in packageManager.
