@@ -91,6 +91,23 @@ describe('auth helpers', () => {
       );
     });
 
+    it('sends no excluded credentials by default', async () => {
+      mockGenerate.mockResolvedValueOnce({} as never);
+      await buildRegistrationOptions('user-id');
+      expect(mockGenerate).toHaveBeenCalledWith(
+        expect.objectContaining({ excludeCredentials: [] })
+      );
+    });
+
+    it('excludes the existing credentials it is given', async () => {
+      mockGenerate.mockResolvedValueOnce({} as never);
+      const existing = [{ id: 'cred-1', transports: ['internal'] }, { id: 'cred-2' }];
+      await buildRegistrationOptions('user-id', existing);
+      expect(mockGenerate).toHaveBeenCalledWith(
+        expect.objectContaining({ excludeCredentials: existing })
+      );
+    });
+
     it('sets attestationType to "none"', async () => {
       mockGenerate.mockResolvedValueOnce({} as never);
       await buildRegistrationOptions('user-id');

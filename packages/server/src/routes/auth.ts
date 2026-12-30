@@ -23,7 +23,11 @@ import {
   insertRecoverChallenge,
   insertRegisterChallenge,
 } from '../db/queries/challenges.js';
-import { getDeviceByCredentialId, insertDevice } from '../db/queries/devices.js';
+import {
+  getCredentialsForUser,
+  getDeviceByCredentialId,
+  insertDevice,
+} from '../db/queries/devices.js';
 import { incrementSignCountWithChallenge } from '../db/queries/login.js';
 import { insertSession } from '../db/queries/sessions.js';
 import { getUserById, getUserByRootPublicKey, upsertUser } from '../db/queries/users.js';
@@ -389,7 +393,11 @@ export async function registerAuthRoutes(app: FastifyInstance) {
         return sendError(reply, 404, ERROR_CODES.USER_NOT_FOUND);
       }
 
-      const options = await buildRegistrationOptions(user.id);
+      const credentials = await getCredentialsForUser(user.id);
+      const options = await buildRegistrationOptions(
+        user.id,
+        credentials.map(c => ({ id: c.credential_id, transports: c.transports ?? undefined }))
+      );
       const expiresAt = new Date(Date.now() + config.CHALLENGE_TTL_SECONDS * 1000);
       await insertRecoverChallenge(options.challenge, user.id, expiresAt);
 

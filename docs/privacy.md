@@ -85,6 +85,8 @@ During passkey registration, WebAuthn requires a `userName` field that the authe
 
 Modern platform authenticators like iCloud Keychain and Google Password Manager sync passkeys across the user's devices. This is a browser and OS level behavior, not something Nymity controls. If a user registers with Safari on iPhone, Apple holds a copy of their passkey encrypted in iCloud. Nymity cannot prevent this, and it is the same trade-off users accept for any passkey-based app.
 
+Users who want sync without tying their passkeys to an Apple or Google account can store them in an independent password manager such as 1Password or Bitwarden, which end-to-end encrypt the vault. Bitwarden is open source and can be self-hosted.
+
 Users who want to avoid cloud sync entirely can use a hardware security key, which stores the credential on the device only.
 
 ## No SDK telemetry

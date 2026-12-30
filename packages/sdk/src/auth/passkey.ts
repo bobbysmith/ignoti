@@ -26,6 +26,15 @@ export async function createPasskey(
       publicKey: options,
     })) as PublicKeyCredential | null;
   } catch (error) {
+    // The server excludes the account's existing passkeys, so an authenticator
+    // that already holds one refuses with InvalidStateError.
+    if (error instanceof Error && error.name === 'InvalidStateError') {
+      throw new NymityError(
+        ERROR_MESSAGES.PASSKEY_ALREADY_REGISTERED,
+        ErrorCodes.INVALID_INPUT,
+        error as Error
+      );
+    }
     throw new NymityError(
       `${ERROR_MESSAGES.PASSKEY_CREATION_FAILED}: ${(error as Error).message}`,
       ErrorCodes.CRYPTOGRAPHY_ERROR,

@@ -362,9 +362,10 @@ describe('Integration: auth happy paths', () => {
       expect(recoverRes.statusCode).toBe(200);
       const { userId: recoveredUserId, options: recoverOptions } = recoverRes.json<{
         userId: string;
-        options: { challenge: string };
+        options: { challenge: string; excludeCredentials: { id: string }[] };
       }>();
       expect(recoveredUserId).toBe(userId);
+      expect(recoverOptions.excludeCredentials).toEqual([expect.objectContaining({ id: CRED_ID })]);
 
       vi.mocked(verifyRegistrationResponse).mockResolvedValueOnce({
         verified: true,

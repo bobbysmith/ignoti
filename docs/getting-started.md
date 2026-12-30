@@ -272,6 +272,22 @@ const { userId, deviceId } = await nymity.recoverIdentity(mnemonic);
 Recovery registers a new passkey for the existing account. The `userId` returned is the same as the original - the
 account is preserved.
 
+Recovery is only for a device that has no passkey for the account. Passkeys saved in a syncing password manager
+(iCloud Keychain, 1Password, Bitwarden) already reach the user's other devices, so on those the user
+signs in with `login()` instead. If they recover anyway, the server tells the authenticator which passkeys the
+account already has, the authenticator refuses to create a duplicate or overwrite one, and `recoverIdentity()`
+throws `INVALID_INPUT`. Show the error's message, which tells the user to sign in, or switch to your sign-in screen:
+
+```ts
+try {
+  await nymity.recoverAndLogin(mnemonic);
+} catch (err) {
+  if (err instanceof NymityError && err.code === ErrorCodes.INVALID_INPUT) {
+    showError(err.message); // e.g. "...already has a passkey for this account: sign in with it instead"
+  }
+}
+```
+
 ---
 
 ## 9. Manage devices

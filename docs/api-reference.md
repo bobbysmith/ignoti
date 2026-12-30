@@ -90,6 +90,8 @@ Throws:
 
 Recovers an existing identity on a new device using the 12-word recovery phrase. Registers the current device's passkey under the existing account. Does not create a session - call `login()` after.
 
+The server lists the account's active passkeys in the registration options, so an authenticator that already holds one of them (for example a passkey synced through a password manager) refuses to create a duplicate or overwrite it. `recoverIdentity()` then throws `INVALID_INPUT`, and the user should sign in with `login()` instead.
+
 ```ts
 await nymity.recoverIdentity(words.join(' '));
 const session = await nymity.login();
@@ -105,7 +107,7 @@ Returns: `Promise<RecoverIdentityResult>`
 
 Throws:
 - `NOT_INITIALIZED`
-- `INVALID_INPUT` - invalid mnemonic phrase, no account matches the mnemonic, WebAuthn is not supported, or the user cancelled the passkey prompt
+- `INVALID_INPUT` - invalid mnemonic phrase, no account matches the mnemonic, WebAuthn is not supported, the user cancelled the passkey prompt, or the authenticator already holds a passkey for this account (sign in with it instead)
 - `CRYPTOGRAPHY_ERROR` - passkey creation failed
 - `API_ERROR` - server error
 
