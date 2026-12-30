@@ -138,10 +138,6 @@ export function Account() {
             {loggingOut ? 'signing out...' : logoutError ? 'retry sign out' : 'sign out'}
           </button>
         </div>
-        <p className="account-intro">
-          This is everything the server knows about you: a random ID, your devices and your
-          sessions. No name, no email.
-        </p>
         {logoutError && (
           <p style={{ color: 'var(--error-color)' }}>logout did not complete: {logoutError}</p>
         )}
