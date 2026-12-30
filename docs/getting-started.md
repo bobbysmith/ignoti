@@ -43,7 +43,7 @@ Start the stack:
 docker compose up -d
 ```
 
-Compose pulls the `nymity/server` image from Docker Hub. To pin a version, add `NYMITY_IMAGE=nymity/server:v0.1.0`
+Compose pulls the `nymity/server` image from Docker Hub. To pin a version, add `NYMITY_IMAGE=nymity/server:v0.2.0`
 (or any released tag) to `.env`. The server starts on port `8787`. Database migrations run automatically on first
 boot.
 

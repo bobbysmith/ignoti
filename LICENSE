@@ -1,3 +1,9 @@
+Portions of this software are licensed as follows:
+
+* All content residing under the "packages/server/" directory of this repository is licensed under the GNU Affero
+  General Public License, version 3 only, as defined in "packages/server/LICENSE".
+* All other content of this repository is licensed under the MIT License, as defined below.
+
 MIT License
 
 Copyright (c) 2026 Nymity

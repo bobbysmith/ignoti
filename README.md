@@ -1,6 +1,6 @@
 # Nymity
 
-[![CI](https://github.com/nymity/nymity/actions/workflows/ci.yml/badge.svg)](https://github.com/nymity/nymity/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE) [![npm](https://img.shields.io/npm/v/@nymity/sdk)](https://www.npmjs.com/package/@nymity/sdk)
+[![CI](https://github.com/nymity/nymity/actions/workflows/ci.yml/badge.svg)](https://github.com/nymity/nymity/actions/workflows/ci.yml) [![License: AGPL-3.0 / MIT](https://img.shields.io/badge/License-AGPL--3.0%20%2F%20MIT-blue.svg)](./LICENSE) [![npm](https://img.shields.io/npm/v/@nymity/sdk)](https://www.npmjs.com/package/@nymity/sdk)
 
 **A free, open-source, self-hosted authentication platform. A privacy-first alternative to auth that treats your users as the product.**
 
@@ -63,7 +63,7 @@ For a full walkthrough see [docs/getting-started.md](./docs/getting-started.md).
 
 Nymity ships as a Docker image, `nymity/server` on Docker Hub. The included `docker-compose.yml` pulls it, starts
 it with a Postgres database, and runs migrations automatically on first boot. Set `NYMITY_IMAGE` in `.env` to pin
-a version, for example `NYMITY_IMAGE=nymity/server:v0.1.0`.
+a version, for example `NYMITY_IMAGE=nymity/server:v0.2.0`.
 
 ```bash
 curl -O https://raw.githubusercontent.com/nymity/nymity/main/docker-compose.yml
@@ -227,4 +227,6 @@ Nymity's cryptographic design is documented in [docs/threat-model.md](./docs/thr
 
 ## License
 
-MIT
+The server (`packages/server` and the `nymity/server` Docker image) is licensed under
+[AGPL-3.0-only](./packages/server/LICENSE). `@nymity/sdk`, `@nymity/verify` and all other content of this repository
+are licensed under [MIT](./LICENSE).

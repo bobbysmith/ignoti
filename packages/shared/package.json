@@ -4,6 +4,7 @@
   "description": "Shared protocol constants and types for Nymity server and SDK.",
   "type": "module",
   "private": true,
+  "license": "MIT",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {

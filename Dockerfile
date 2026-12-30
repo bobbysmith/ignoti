@@ -22,6 +22,8 @@ RUN pnpm --filter @nymity/server build
 RUN pnpm --filter @nymity/server deploy --prod --legacy /app
 
 FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runner
+LABEL org.opencontainers.image.licenses="AGPL-3.0-only"
+LABEL org.opencontainers.image.source="https://github.com/nymity/nymity"
 WORKDIR /app
 
 RUN addgroup -S nymity && adduser -S nymity -G nymity
